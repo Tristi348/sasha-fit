@@ -1114,6 +1114,7 @@ function initFloatingMobileCta(data) {
 
 const DEFAULT_WHEEL_CONFIG = {
   enabled: true,
+  autoOpen: true,
   mode: "secret",
   triggerLabel: "Бонус к записи",
   bannerTitle: "Испытайте удачу - получите бонус к тренировкам",
@@ -1389,7 +1390,12 @@ function initFortuneWheel(data) {
     modal.classList.toggle("is-open", open);
     modal.setAttribute("aria-hidden", String(!open));
     document.body.style.overflow = open ? "hidden" : "";
+    if (!open) {
+      try { localStorage.setItem(seenKey, "1"); } catch {}
+    }
   }
+
+  const seenKey = isPreview ? "sasha_wheel_seen_preview_v1" : "sasha_wheel_seen_v1";
 
   // Restore saved spin if exists
   if (savedResult) {
@@ -1401,6 +1407,20 @@ function initFortuneWheel(data) {
     renderResultView(savedResult.sector, savedResult.idx);
   }
   updateTriggerLabels();
+
+  // Auto-open on first visit if enabled and user hasn't seen/spun it yet
+  if (cfg.autoOpen !== false && !savedResult) {
+    let alreadySeen = false;
+    try { alreadySeen = localStorage.getItem(seenKey) === "1"; } catch {}
+    if (!alreadySeen) {
+      setTimeout(() => {
+        if (!modal.classList.contains("is-open")) {
+          setModalOpen(true);
+          try { localStorage.setItem(seenKey, "1"); } catch {}
+        }
+      }, 700);
+    }
+  }
 
   function spin() {
     if (isSpinning) return;
