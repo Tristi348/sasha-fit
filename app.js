@@ -1,9 +1,11 @@
 /* =========================================================
-   app.js - загрузка data.json, рендер всех 12 блоков и интерактив
+   app.js - загрузка data.json (с мгновенным обновлением из GitHub),
+   рендер всех 12 блоков, лайтбокс, карусель, скидки и сезонные эффекты
    ========================================================= */
 
 const FALLBACK_DATA = {
   theme: "amber",
+  season: { effect: "none", bannerEnabled: false, bannerText: "" },
   site: {
     title: "Александра - персональный фитнес-тренер в Новосибирске",
     description: "Персональные тренировки в фитнес-клубе «Экстрим Фитнес» (м. Студенческая) и онлайн-ведение. Первая тренировка бесплатно.",
@@ -63,10 +65,10 @@ const FALLBACK_DATA = {
     heading: "ОБРАЗОВАНИЕ",
     sticker: "ОБУЧЕНИЕ И ПРАКТИКА",
     items: [
-      { num: "01", title: "Фитнес-тренер", subtitle: "Московский институт переподготовки", badge: "ТРЕНИРОВКИ", chips: [] },
-      { num: "02", title: "Нутрициология и микронутриенты", subtitle: "", badge: "ПИТАНИЕ", chips: [] },
-      { num: "03", title: "Колледж им. Дмитрия Никифорова", subtitle: "", badge: "ПОДГОТОВКА", chips: [] },
-      { num: "04", title: "Курсы", subtitle: "", badge: "СПЕЦИАЛИЗАЦИЯ", chips: ["Работа с позвоночником и осанкой", "Баночный массаж", "Фасциальный массаж"] }
+      { num: "01", title: "Фитнес-тренер", subtitle: "Московский институт переподготовки", badge: "ТРЕНИРОВКИ", chips: [], docPhoto: "" },
+      { num: "02", title: "Нутрициология и микронутриенты", subtitle: "", badge: "ПИТАНИЕ", chips: [], docPhoto: "" },
+      { num: "03", title: "Колледж им. Дмитрия Никифорова", subtitle: "", badge: "ПОДГОТОВКА", chips: [], docPhoto: "" },
+      { num: "04", title: "Курсы", subtitle: "", badge: "СПЕЦИАЛИЗАЦИЯ", chips: ["Работа с позвоночником и осанкой", "Баночный массаж", "Фасциальный массаж"], docPhoto: "" }
     ]
   },
   programs: {
@@ -79,7 +81,10 @@ const FALLBACK_DATA = {
         subtitle: "Знакомство с тренером и залом",
         features: ["Знакомство с тренером", "Определение целей", "Знакомство с залом"],
         price: "Бесплатно",
+        oldPrice: "",
         period: "",
+        discountEnabled: false,
+        discountText: "",
         buttonText: "Записаться",
         tgMessage: "Привет! Хочу записаться на бесплатную пробную тренировку 🙂"
       },
@@ -90,7 +95,10 @@ const FALLBACK_DATA = {
         subtitle: "Индивидуальные занятия с тренером",
         features: ["12 тренировок", "Рост нагрузки", "Контроль техники", "Работа над результатом"],
         price: "10 000 ₽",
+        oldPrice: "",
         period: "",
+        discountEnabled: false,
+        discountText: "",
         buttonText: "Записаться",
         tgMessage: "Привет! Интересует абонемент на 12 тренировок 💪"
       },
@@ -101,7 +109,10 @@ const FALLBACK_DATA = {
         subtitle: "Индивидуальный план и поддержка",
         features: ["Программа тренировок", "Сопровождение онлайн", "Контроль прогресса"],
         price: "8 000 ₽",
+        oldPrice: "",
         period: "в месяц",
+        discountEnabled: false,
+        discountText: "",
         buttonText: "Записаться",
         tgMessage: "Привет! Интересует онлайн-ведение ✨"
       }
@@ -110,6 +121,8 @@ const FALLBACK_DATA = {
       badge: "ПАКЕТ",
       title: "АБОНЕМЕНТ НА 8 ТРЕНИРОВОК",
       subtitle: "8 000 ₽ · индивидуальный подход к вам",
+      discountEnabled: false,
+      discountText: "",
       buttonText: "Подробнее",
       tgMessage: "Привет! Подскажи, пожалуйста, подробнее про абонемент на 8 тренировок"
     }
@@ -166,6 +179,26 @@ const FALLBACK_DATA = {
   }
 };
 
+function detectGitHubInfo() {
+  const host = window.location.hostname;
+  if (!host.endsWith(".github.io")) return null;
+  const owner = host.replace(/\.github\.io$/, "");
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  const repo = parts.length > 0 && parts[0] !== "index.html" ? parts[0] : `${owner}.github.io`;
+  return { owner, repo };
+}
+
+function attachRawFallback(imgEl, relPath) {
+  if (!imgEl || !relPath || relPath.startsWith("data:") || relPath.startsWith("http")) return;
+  const gh = detectGitHubInfo();
+  if (!gh) return;
+  imgEl.addEventListener("error", () => {
+    if (imgEl.dataset.fallbackTried) return;
+    imgEl.dataset.fallbackTried = "1";
+    imgEl.src = `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/main/${relPath}`;
+  });
+}
+
 function buildTelegramLink(username, message) {
   const clean = (username || "anisova_sssk").replace(/^@/, "").trim();
   const base = `https://t.me/${clean}`;
@@ -191,6 +224,82 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* ---------- Universal Lightbox (Results photos + Education docs) ---------- */
+
+const lightboxController = {
+  items: [],
+  index: 0,
+  bound: false,
+  open(items, startIndex = 0) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    this.items = items;
+    this.initOnce();
+    const lb = document.getElementById("lightbox");
+    if (!lb) return;
+    this.show(startIndex);
+    lb.classList.add("is-open");
+    lb.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  },
+  show(idx) {
+    const img = document.getElementById("lightbox-img");
+    const counter = document.getElementById("lightbox-counter");
+    const prevBtn = document.getElementById("lightbox-prev");
+    const nextBtn = document.getElementById("lightbox-next");
+    if (!img || this.items.length === 0) return;
+    this.index = (idx + this.items.length) % this.items.length;
+    const item = this.items[this.index];
+    img.dataset.fallbackTried = "";
+    img.src = item.src;
+    img.alt = item.alt || "";
+    attachRawFallback(img, item.src);
+    if (counter) {
+      counter.textContent = `${this.index + 1} / ${this.items.length}`;
+      counter.hidden = this.items.length <= 1;
+    }
+    if (prevBtn) prevBtn.hidden = this.items.length <= 1;
+    if (nextBtn) nextBtn.hidden = this.items.length <= 1;
+  },
+  close() {
+    const lb = document.getElementById("lightbox");
+    if (!lb) return;
+    lb.classList.remove("is-open");
+    lb.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  },
+  initOnce() {
+    if (this.bound) return;
+    this.bound = true;
+    const lb = document.getElementById("lightbox");
+    const closeBtn = document.getElementById("lightbox-close");
+    const prevBtn = document.getElementById("lightbox-prev");
+    const nextBtn = document.getElementById("lightbox-next");
+    if (!lb) return;
+
+    closeBtn?.addEventListener("click", () => this.close());
+    prevBtn?.addEventListener("click", () => this.show(this.index - 1));
+    nextBtn?.addEventListener("click", () => this.show(this.index + 1));
+    lb.addEventListener("click", (e) => { if (e.target === lb) this.close(); });
+
+    document.addEventListener("keydown", (e) => {
+      if (!lb.classList.contains("is-open")) return;
+      if (e.key === "Escape") this.close();
+      if (e.key === "ArrowLeft" && this.items.length > 1) this.show(this.index - 1);
+      if (e.key === "ArrowRight" && this.items.length > 1) this.show(this.index + 1);
+    });
+
+    let touchX = 0;
+    lb.addEventListener("touchstart", (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      if (this.items.length <= 1) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 45) this.show(dx > 0 ? this.index - 1 : this.index + 1);
+    }, { passive: true });
+  }
+};
+
+/* ---------- Simple Fields & Seasonal Effects ---------- */
+
 function applySimpleFields(data) {
   if (data.theme === "pine" || data.theme === "amber") {
     document.documentElement.setAttribute("data-theme", data.theme);
@@ -211,7 +320,10 @@ function applySimpleFields(data) {
 
   document.querySelectorAll("[data-img]").forEach((el) => {
     const val = getByPath(data, el.getAttribute("data-img"));
-    if (val) el.setAttribute("src", val);
+    if (val) {
+      el.setAttribute("src", val);
+      attachRawFallback(el, val);
+    }
   });
 
   const tgUser = data.contacts?.telegramUsername || "anisova_sssk";
@@ -273,6 +385,170 @@ function applySimpleFields(data) {
   }
 }
 
+function initSeasonalEffects(data) {
+  const season = data.season || { effect: "none", bannerEnabled: false, bannerText: "" };
+
+  // Top promo bar
+  const bar = document.getElementById("promo-bar");
+  const barText = document.getElementById("promo-bar-text");
+  const barClose = document.getElementById("promo-bar-close");
+  if (bar && barText) {
+    if (season.bannerEnabled && (season.bannerText || "").trim()) {
+      barText.textContent = season.bannerText.trim();
+      bar.hidden = false;
+      barClose?.addEventListener("click", () => { bar.hidden = true; });
+    } else {
+      bar.hidden = true;
+    }
+  }
+
+  const effect = season.effect || "none";
+  document.body.setAttribute("data-season", effect);
+
+  const canvas = document.getElementById("season-canvas");
+  if (!canvas) return;
+  if (effect === "none" || effect === "summer") {
+    canvas.style.display = "none";
+    return;
+  }
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    canvas.style.display = "none";
+    return;
+  }
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  canvas.style.display = "block";
+
+  let w = (canvas.width = window.innerWidth);
+  let h = (canvas.height = window.innerHeight);
+  window.addEventListener("resize", () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  });
+
+  const isMobile = w < 640;
+  const particles = [];
+
+  if (effect === "winter") {
+    const count = isMobile ? 24 : 42;
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1.8 + Math.random() * 3.2,
+        vy: 0.55 + Math.random() * 0.9,
+        vx: -0.3 + Math.random() * 0.6,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.45
+      });
+    }
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        p.phase += 0.015;
+        p.y += p.vy;
+        p.x += p.vx + Math.sin(p.phase) * 0.35;
+        if (p.y > h + 10) { p.y = -10; p.x = Math.random() * w; }
+        if (p.x > w + 10) p.x = -10;
+        if (p.x < -10) p.x = w + 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+        ctx.shadowColor = "rgba(20, 18, 16, 0.14)";
+        ctx.shadowBlur = 3;
+        ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } else if (effect === "spring") {
+    const count = isMobile ? 16 : 26;
+    const colors = ["rgba(244, 155, 168, 0.65)", "rgba(249, 198, 179, 0.7)", "rgba(238, 118, 92, 0.45)"];
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        rx: 4 + Math.random() * 4,
+        ry: 2.2 + Math.random() * 2.2,
+        vy: 0.5 + Math.random() * 0.75,
+        vx: 0.25 + Math.random() * 0.45,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.03,
+        phase: Math.random() * Math.PI * 2,
+        color: colors[i % colors.length]
+      });
+    }
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        p.phase += 0.02;
+        p.y += p.vy;
+        p.x += p.vx + Math.sin(p.phase) * 0.5;
+        p.rot += p.vrot;
+        if (p.y > h + 15) { p.y = -15; p.x = Math.random() * w; }
+        if (p.x > w + 15) p.x = -15;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } else if (effect === "promo") {
+    const count = isMobile ? 45 : 75;
+    const accent = data.theme === "pine" ? "#157A62" : "#EE3F14";
+    const colors = [accent, "#141210", "#F2B705", "#FFFFFF"];
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: -20 - Math.random() * (h * 0.6),
+        w: 6 + Math.random() * 5,
+        h: 4 + Math.random() * 4,
+        vy: 2.2 + Math.random() * 2.6,
+        vx: (Math.random() - 0.5) * 2.2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.14,
+        color: colors[i % colors.length]
+      });
+    }
+    const start = performance.now();
+    const duration = 3600;
+    const tick = (now) => {
+      const elapsed = now - start;
+      if (elapsed > duration) {
+        ctx.clearRect(0, 0, w, h);
+        canvas.style.display = "none";
+        return;
+      }
+      const fade = elapsed > duration - 800 ? Math.max(0, (duration - elapsed) / 800) : 1;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = fade;
+      for (const p of particles) {
+        p.y += p.vy;
+        p.x += p.vx;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+}
+
+/* ---------- Section Renderers ---------- */
+
 function renderHelp(data) {
   const grid = document.getElementById("help-grid");
   if (!grid || !Array.isArray(data.help?.items)) return;
@@ -307,18 +583,31 @@ function renderEducation(data) {
   const list = document.getElementById("education-list");
   if (!list || !Array.isArray(data.education?.items)) return;
 
+  const docPhotos = [];
   list.innerHTML = data.education.items
     .map((item, idx) => {
       const num = item.num || String(idx + 1).padStart(2, "0");
       const hasSub = Boolean(item.subtitle && item.subtitle.trim());
       const hasChips = Array.isArray(item.chips) && item.chips.length > 0;
-      const centeredClass = !hasSub && !hasChips ? " edu-row--centered" : "";
+      const hasDoc = Boolean(item.docPhoto && item.docPhoto.trim());
+      const centeredClass = !hasSub && !hasChips && !hasDoc ? " edu-row--centered" : "";
 
       const chipsHtml = hasChips
         ? `<div class="edu-row__chips">${item.chips
             .map((ch) => `<span class="edu-chip">${escapeHtml(ch)}</span>`)
             .join("")}</div>`
         : "";
+
+      let docHtml = "";
+      if (hasDoc) {
+        const docIdx = docPhotos.length;
+        docPhotos.push({ src: item.docPhoto.trim(), alt: `Документ - ${item.title}` });
+        docHtml = `
+          <button type="button" class="edu-row__doc-btn" data-edu-doc-index="${docIdx}" aria-label="Открыть документ: ${escapeHtml(item.title)}">
+            <img src="${escapeHtml(item.docPhoto.trim())}" alt="${escapeHtml(item.title)}" class="edu-row__doc-thumb" loading="lazy">
+            <span>Смотреть документ ↗</span>
+          </button>`;
+      }
 
       return `
       <div class="edu-row${centeredClass}">
@@ -327,11 +616,19 @@ function renderEducation(data) {
           <h3 class="edu-row__title">${escapeHtml(item.title)}</h3>
           ${hasSub ? `<p class="edu-row__sub">${escapeHtml(item.subtitle)}</p>` : ""}
           ${chipsHtml}
+          ${docHtml}
         </div>
         ${item.badge ? `<span class="edu-row__cat">${escapeHtml(item.badge)}</span>` : ""}
       </div>`;
     })
     .join("");
+
+  list.querySelectorAll("[data-edu-doc-index]").forEach((btn) => {
+    const idx = Number(btn.getAttribute("data-edu-doc-index"));
+    const thumb = btn.querySelector("img");
+    if (thumb && docPhotos[idx]) attachRawFallback(thumb, docPhotos[idx].src);
+    btn.addEventListener("click", () => lightboxController.open(docPhotos, idx));
+  });
 }
 
 function renderPrograms(data) {
@@ -349,8 +646,18 @@ function renderPrograms(data) {
           .map((f) => `<li>${escapeHtml(f)}</li>`)
           .join("");
 
+        const showDiscount = Boolean(card.discountEnabled && (card.discountText || "").trim());
+        const discountHtml = showDiscount
+          ? `<span class="discount-sticker">${escapeHtml(card.discountText.trim())}</span>`
+          : "";
+
+        const oldPriceHtml = (card.oldPrice || "").trim()
+          ? `<span class="prog-card__old-price">${escapeHtml(card.oldPrice.trim())}</span>`
+          : "";
+
         return `
         <article class="prog-card${featured ? " prog-card--featured" : ""} reveal">
+          ${discountHtml}
           <div class="prog-card__top">
             ${card.badge ? `<span class="tag tag--accent-deep">${escapeHtml(card.badge)}</span>` : ""}
             <h3 class="h3 prog-card__title">${escapeHtml(card.title)}</h3>
@@ -360,6 +667,7 @@ function renderPrograms(data) {
           <div class="prog-card__bottom">
             <div class="prog-card__price-row">
               <span class="prog-card__price">${escapeHtml(card.price)}</span>
+              ${oldPriceHtml}
               ${card.period ? `<span class="prog-card__period">${escapeHtml(card.period)}</span>` : ""}
             </div>
             <a href="${href}" target="_blank" rel="noopener" class="${btnClass}">${escapeHtml(card.buttonText || "Записаться")}</a>
@@ -372,7 +680,13 @@ function renderPrograms(data) {
   if (comboEl && data.programs?.combo) {
     const c = data.programs.combo;
     const href = buildTelegramLink(tgUser, c.tgMessage || `Привет! Подскажи подробнее про «${c.title}»`);
+    const showDiscount = Boolean(c.discountEnabled && (c.discountText || "").trim());
+    const discountHtml = showDiscount
+      ? `<span class="discount-sticker">${escapeHtml(c.discountText.trim())}</span>`
+      : "";
+
     comboEl.innerHTML = `
+      ${discountHtml}
       <div class="combo-card__body">
         ${c.badge ? `<span class="tag tag--dark">${escapeHtml(c.badge)}</span>` : ""}
         <h3 class="h3 combo-card__title">${escapeHtml(c.title)}</h3>
@@ -396,9 +710,14 @@ function renderResultsAndReviews(data) {
         </button>`
       )
       .join("");
-  }
 
-  initLightbox(photos);
+    photosWrap.querySelectorAll("[data-lightbox-index]").forEach((btn) => {
+      const idx = Number(btn.getAttribute("data-lightbox-index"));
+      const img = btn.querySelector("img");
+      if (img && photos[idx]) attachRawFallback(img, photos[idx].src);
+      btn.addEventListener("click", () => lightboxController.open(photos, idx));
+    });
+  }
 
   const track = document.getElementById("reviews-track");
   const dotsWrap = document.getElementById("carousel-dots");
@@ -490,7 +809,6 @@ function initReviewsCarousel(total) {
     }, 60);
   }, { passive: true });
 
-  // Mouse drag support on desktop
   let isDown = false;
   let startX = 0;
   let startScroll = 0;
@@ -515,67 +833,6 @@ function initReviewsCarousel(total) {
   });
 
   updateUI(0);
-}
-
-function initLightbox(photos) {
-  const lb = document.getElementById("lightbox");
-  const img = document.getElementById("lightbox-img");
-  const counter = document.getElementById("lightbox-counter");
-  const closeBtn = document.getElementById("lightbox-close");
-  const prevBtn = document.getElementById("lightbox-prev");
-  const nextBtn = document.getElementById("lightbox-next");
-  if (!lb || !img || photos.length === 0) return;
-
-  let index = 0;
-
-  function show(idx) {
-    index = (idx + photos.length) % photos.length;
-    img.src = photos[index].src;
-    img.alt = photos[index].alt || "";
-    if (counter) counter.textContent = `${index + 1} / ${photos.length}`;
-  }
-
-  function open(idx) {
-    show(idx);
-    lb.classList.add("is-open");
-    lb.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-  }
-
-  function close() {
-    lb.classList.remove("is-open");
-    lb.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
-  }
-
-  document.querySelectorAll("[data-lightbox-index]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      open(Number(btn.getAttribute("data-lightbox-index")));
-    });
-  });
-
-  closeBtn?.addEventListener("click", close);
-  prevBtn?.addEventListener("click", () => show(index - 1));
-  nextBtn?.addEventListener("click", () => show(index + 1));
-
-  lb.addEventListener("click", (e) => {
-    if (e.target === lb) close();
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (!lb.classList.contains("is-open")) return;
-    if (e.key === "Escape") close();
-    if (e.key === "ArrowLeft") show(index - 1);
-    if (e.key === "ArrowRight") show(index + 1);
-  });
-
-  // Touch swipe inside lightbox
-  let touchX = 0;
-  lb.addEventListener("touchstart", (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
-  lb.addEventListener("touchend", (e) => {
-    const dx = e.changedTouches[0].clientX - touchX;
-    if (Math.abs(dx) > 45) show(dx > 0 ? index - 1 : index + 1);
-  }, { passive: true });
 }
 
 function renderSteps(data) {
@@ -669,15 +926,17 @@ function initLive2GisMap(data) {
   const club = data.contacts?.clubName || "Фитнес-клуб «Экстрим Фитнес»";
   const addr = data.contacts?.addressShort || "ул. Геодезическая, 4/1";
 
-  // Clean interactive map (Leaflet + OSM Russian tiles, no empty widgets or API keys)
-  // Static 2GIS image remains underneath as instant fallback if offline
   if (typeof window.L === "undefined") return;
 
+  // attributionControl: false + custom attribution({ prefix: false }) removes any flag/prefix completely
   const map = window.L.map(slot, {
     center: [lat, lon],
     zoom: 16,
-    scrollWheelZoom: false
+    scrollWheelZoom: false,
+    attributionControl: false
   });
+
+  window.L.control.attribution({ prefix: false }).addTo(map);
 
   window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
@@ -810,6 +1069,24 @@ async function loadData() {
       } catch {}
     }
   }
+
+  // On GitHub Pages, fetch latest data.json straight from GitHub Contents API (instant 1-2s updates!)
+  const gh = detectGitHubInfo();
+  if (gh) {
+    try {
+      const apiRes = await fetch(
+        `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/data.json?ref=main&t=${Date.now()}`,
+        {
+          headers: { Accept: "application/vnd.github.raw+json" },
+          cache: "no-store"
+        }
+      );
+      if (apiRes.ok) {
+        return await apiRes.json();
+      }
+    } catch {}
+  }
+
   try {
     const res = await fetch(`data.json?v=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to load data.json");
@@ -831,6 +1108,7 @@ function showPreviewBanner() {
 async function init() {
   const data = await loadData();
   applySimpleFields(data);
+  initSeasonalEffects(data);
   renderHelp(data);
   renderAboutStats(data);
   renderEducation(data);
