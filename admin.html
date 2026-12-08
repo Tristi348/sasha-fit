@@ -314,9 +314,21 @@
       <!-- 4. Фотографии -->
       <section class="tab-panel" data-panel="photos">
         <div class="card">
-          <h2 class="card__title">Фотографии на сайте</h2>
+          <h2 class="card__title">Фотографии тренера</h2>
           <p class="card__hint">Выбери любое фото с телефона или компьютера - оно само аккуратно сожмётся для быстрой загрузки сайта.</p>
-          <div class="photos-grid" id="photos-editor"></div>
+          <div class="photos-grid" id="trainer-photos-editor"></div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Фото результатов и тренировок</h2>
+            <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+              <span>+ Добавить фото</span>
+              <input type="file" accept="image/*" multiple id="add-result-photo-input" style="display:none;">
+            </label>
+          </div>
+          <p class="card__hint">Если фото 4 или меньше - они стоят ровной сеткой. Как только добавишь 5-е и больше, блок на сайте сам станет каруселью со стрелками и свайпом (и все фото открываются крупно в лайтбоксе).</p>
+          <div class="photos-grid" id="result-photos-editor"></div>
         </div>
       </section>
 
