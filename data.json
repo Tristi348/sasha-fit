@@ -3,7 +3,7 @@
   "season": {
     "effect": "winter",
     "bannerEnabled": true,
-    "bannerText": "Новогодняя скидка -15%"
+    "bannerText": ""
   },
   "site": {
     "title": "Александра - персональный фитнес-тренер в Новосибирске",
@@ -156,10 +156,10 @@
           "Работа над результатом"
         ],
         "price": "10 000 ₽",
-        "oldPrice": "12 000",
-        "period": "1 месяц",
-        "discountEnabled": true,
-        "discountText": "скидка 15 процентов",
+        "oldPrice": "",
+        "period": "",
+        "discountEnabled": false,
+        "discountText": "",
         "buttonText": "Записаться",
         "tgMessage": "Привет! Интересует абонемент на 12 тренировок 💪"
       },
