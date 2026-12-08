@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="amber">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Александра - персональный фитнес-тренер в Новосибирске</title>
+  <meta name="description" content="Персональные тренировки в фитнес-клубе «Экстрим Фитнес» (м. Студенческая) и онлайн-ведение. Первая тренировка бесплатно.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Александра - персональный фитнес-тренер в Новосибирске">
+  <meta property="og:description" content="Персональные тренировки в фитнес-клубе «Экстрим Фитнес» (м. Студенческая) и онлайн-ведение. Первая тренировка бесплатно.">
+  <meta property="og:image" content="assets/hero-trainer.jpg">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 01 Шапка -->
+  <header class="site-header" id="site-header">
+    <div class="container site-header__inner">
+      <a href="#top" class="brand" aria-label="На главную">
+        <span class="brand__name" data-field="brandName">АЛЕКСАНДРА</span>
+        <span class="brand__role" data-field="brandRole">ПЕРСОНАЛЬНЫЙ ТРЕНЕР</span>
+      </a>
+
+      <nav class="nav" aria-label="Навигация по сайту">
+        <a href="#about" class="nav__link">Обо мне</a>
+        <a href="#programs" class="nav__link">Программы</a>
+        <a href="#results" class="nav__link">Результаты</a>
+        <a href="#faq" class="nav__link">Вопросы</a>
+        <a href="#contacts" class="nav__link">Контакты</a>
+      </nav>
+
+      <div class="site-header__actions">
+        <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--primary btn--md site-header__cta" data-tg-link="hero">Записаться</a>
+        <button class="burger" type="button" id="burger-btn" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu">
+          <span class="burger__line"></span>
+          <span class="burger__line"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Мобильное меню -->
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <div class="mobile-menu__backdrop" data-close-menu></div>
+    <div class="mobile-menu__panel" role="dialog" aria-label="Меню">
+      <div class="mobile-menu__head">
+        <span class="brand">
+          <span class="brand__name" data-field="brandName">АЛЕКСАНДРА</span>
+          <span class="brand__role" data-field="brandRole">ПЕРСОНАЛЬНЫЙ ТРЕНЕР</span>
+        </span>
+        <button class="mobile-menu__close" type="button" data-close-menu aria-label="Закрыть меню">&times;</button>
+      </div>
+      <nav class="mobile-menu__links">
+        <a href="#about" class="mobile-menu__link" data-close-menu>Обо мне</a>
+        <a href="#education" class="mobile-menu__link" data-close-menu>Образование</a>
+        <a href="#programs" class="mobile-menu__link" data-close-menu>Программы</a>
+        <a href="#results" class="mobile-menu__link" data-close-menu>Результаты</a>
+        <a href="#faq" class="mobile-menu__link" data-close-menu>Вопросы</a>
+        <a href="#contacts" class="mobile-menu__link" data-close-menu>Контакты</a>
+      </nav>
+      <div class="mobile-menu__cta">
+        <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--primary btn--md" data-tg-link="hero">Записаться на пробную</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="top">
+    <!-- 02 Первый экран -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__content reveal is-visible">
+          <span class="tag tag--outline" data-field="hero.topBadge">ЗАЛ В НОВОСИБИРСКЕ И ОНЛАЙН</span>
+          <h1 class="hero__title">
+            <span data-field="hero.titleLine1">СТРОЙНЕЕ</span>
+            <span data-field="hero.titleLine2">И СИЛЬНЕЕ</span>
+          </h1>
+          <p class="lead hero__lead" data-field="hero.subtitle">Я Александра, персональный тренер в Новосибирске. Тренировки в комфортной атмосфере: помогаю достигать целей и становиться лучшей версией себя.</p>
+          <div class="hero__buttons">
+            <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--primary" data-tg-link="hero" data-field="hero.primaryBtn">Записаться на пробную</a>
+            <a href="#programs" class="btn btn--outline" data-field="hero.secondaryBtn">Посмотреть программы</a>
+          </div>
+          <p class="caption hero__note" data-field="hero.note">Отвечу в Telegram в течение часа</p>
+        </div>
+
+        <div class="hero__media reveal is-visible">
+          <img src="assets/hero-trainer.jpg" alt="Александра - персональный фитнес-тренер" class="hero__photo" data-img="hero.photo">
+          <span class="tag tag--accent-deep hero__scarcity" data-field="hero.scarcityBadge">БЕРУ 3 НОВЫХ КЛИЕНТКИ В МЕСЯЦ</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 С чем помогаю -->
+    <section class="section" id="help">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2" data-field="help.heading">С ЧЕМ Я ПОМОГАЮ</h2>
+        </div>
+        <div class="help-grid" id="help-grid"></div>
+      </div>
+    </section>
+
+    <!-- 04 Обо мне -->
+    <section class="section" id="about">
+      <div class="container about__grid">
+        <div class="about__media reveal">
+          <img src="assets/about-trainer.jpg" alt="Александра в тренажёрном зале" class="about__photo" data-img="about.photo">
+          <div class="about__signature" id="about-signature" aria-label="Подпись Александра"></div>
+        </div>
+
+        <div class="about__content reveal">
+          <h2 class="h2" data-field="about.heading">ОБО МНЕ</h2>
+          <p class="lead about__text" data-field="about.text">Я - Александра, персональный тренер в Новосибирске. Помогаю клиентам двигаться к целям через грамотные тренировки, индивидуальный подход и поддержку. Для меня важно не просто провести тренировку, а помочь человеку полюбить движение и увидеть реальные изменения.</p>
+          <div class="stats" id="about-stats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04б Образование -->
+    <section class="section" id="education">
+      <div class="container">
+        <div class="edu-card reveal">
+          <div class="edu-card__head">
+            <h2 class="h2 edu-card__title" data-field="education.heading">ОБРАЗОВАНИЕ</h2>
+            <span class="tag tag--accent edu-card__sticker" data-field="education.sticker">ОБУЧЕНИЕ И ПРАКТИКА</span>
+          </div>
+          <div class="edu-list" id="education-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 Программы и цены -->
+    <section class="section" id="programs">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2" data-field="programs.heading">ПРОГРАММЫ И ЦЕНЫ</h2>
+        </div>
+        <div class="programs-grid" id="programs-grid"></div>
+        <div class="combo-card reveal" id="combo-card"></div>
+      </div>
+    </section>
+
+    <!-- 06 Результаты и отзывы -->
+    <section class="section" id="results">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2" data-field="results.heading">РЕЗУЛЬТАТЫ И ОТЗЫВЫ</h2>
+        </div>
+
+        <div class="results-photos reveal" id="results-photos"></div>
+
+        <div class="reviews-carousel reveal" aria-label="Отзывы клиенток">
+          <div class="reviews-viewport" id="reviews-viewport">
+            <div class="reviews-track" id="reviews-track"></div>
+          </div>
+          <div class="carousel-controls">
+            <div class="carousel-pagination">
+              <div class="carousel-dots" id="carousel-dots" role="tablist" aria-label="Слайды отзывов"></div>
+              <span class="caption" id="carousel-counter">1 / 5</span>
+            </div>
+            <div class="carousel-arrows">
+              <button type="button" class="carousel-arrow" id="carousel-prev" aria-label="Предыдущий отзыв">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button type="button" class="carousel-arrow" id="carousel-next" aria-label="Следующий отзыв">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M7.5 15L12.5 10L7.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <a href="https://instagram.com/anisova_sssk" target="_blank" rel="noopener" class="accent-link reveal" id="more-reviews-link" data-field="results.moreReviewsLabel">Больше отзывов - в Instagram* →</a>
+      </div>
+    </section>
+
+    <!-- 07 Как начать -->
+    <section class="section" id="steps">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2" data-field="steps.heading">КАК НАЧАТЬ</h2>
+        </div>
+        <div class="steps-grid" id="steps-grid"></div>
+      </div>
+    </section>
+
+    <!-- 08 Частые вопросы -->
+    <section class="section section--pb" id="faq">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2" data-field="faq.heading">ЧАСТЫЕ ВОПРОСЫ</h2>
+        </div>
+        <div class="faq-box reveal" id="faq-list"></div>
+      </div>
+    </section>
+
+    <!-- 09 Финальный призыв -->
+    <section class="cta-dark" id="cta">
+      <div class="container cta-dark__grid reveal">
+        <h2 class="cta-dark__title">
+          <span data-field="cta.titleLine1">ГОТОВЫ</span>
+          <span class="is-accent" data-field="cta.titleLine2">НАЧАТЬ?</span>
+        </h2>
+        <div class="cta-dark__body">
+          <p class="lead cta-dark__text" data-field="cta.text">Первая тренировка - бесплатно. Познакомимся, посмотрим, как вы двигаетесь, и составим план.</p>
+          <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--light cta-dark__btn" data-tg-link="cta" data-field="cta.buttonText">Записаться в Telegram</a>
+          <p class="caption cta-dark__note" data-field="cta.note">Напишите в Telegram - отвечу в течение часа</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 Контакты -->
+    <section class="section section--pb" id="contacts">
+      <div class="container">
+        <div class="section__head reveal">
+          <h2 class="h2">КОНТАКТЫ</h2>
+        </div>
+        <div class="contacts-grid reveal">
+          <div class="contacts-info">
+            <div class="contact-block">
+              <span class="contact-label">АДРЕС ЗАЛА</span>
+              <div class="contact-address-row">
+                <p class="lead" data-field="contacts.address">Новосибирск, ул. Геодезическая, 4/1, «Экстрим Фитнес»</p>
+                <button type="button" class="copy-btn" id="copy-address-btn">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+                    <path d="M10.5 5.5V3.5C10.5 2.95 10.05 2.5 9.5 2.5H3.5C2.95 2.5 2.5 2.95 2.5 3.5V9.5C2.5 10.05 2.95 10.5 3.5 10.5H5.5" stroke="currentColor" stroke-width="1.4"/>
+                  </svg>
+                  <span id="copy-address-label">Скопировать адрес</span>
+                </button>
+              </div>
+              <p class="caption" data-field="contacts.metroNote">Метро «Студенческая» - 2 минуты пешком</p>
+            </div>
+
+            <div class="contact-block">
+              <span class="contact-label">ЧАСЫ РАБОТЫ</span>
+              <p class="lead" data-field="contacts.hours">Пн-сб, 8:00-21:00</p>
+            </div>
+
+            <div class="contacts-btns">
+              <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--primary" data-tg-link="contacts">Telegram</a>
+              <a href="https://instagram.com/anisova_sssk" target="_blank" rel="noopener" class="btn btn--outline" id="contacts-ig-btn">Instagram*</a>
+            </div>
+
+            <a href="https://instagram.com/anisova_sssk" target="_blank" rel="noopener" class="accent-link" id="contacts-reviews-link" data-field="contacts.reviewsLinkLabel">Карточка и отзывы в Instagram* →</a>
+          </div>
+
+          <div class="map-box" id="map-box">
+            <img src="assets/map-2gis.png" alt="Карта проезда: ул. Геодезическая, 4/1, Экстрим Фитнес" class="map-box__fallback" id="map-fallback-img">
+            <div class="map-box__widget" id="map-2gis-widget"></div>
+            <a href="https://2gis.ru/novosibirsk" target="_blank" rel="noopener" class="map-box__open" id="map-2gis-link">Открыть в 2ГИС →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 11 Футер -->
+  <footer class="site-footer" id="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-col footer-col--brand">
+          <a href="#top" class="brand">
+            <span class="brand__name" data-field="brandName">АЛЕКСАНДРА</span>
+            <span class="brand__role" data-field="brandRole">ПЕРСОНАЛЬНЫЙ ТРЕНЕР</span>
+          </a>
+          <p class="footer-muted" data-field="site.cityNote">Персональный тренер в Новосибирске</p>
+        </div>
+
+        <div class="footer-col">
+          <span class="footer-col__title">МЕНЮ</span>
+          <a href="#about" class="footer-link">Обо мне</a>
+          <a href="#programs" class="footer-link">Программы</a>
+          <a href="#results" class="footer-link">Результаты</a>
+          <a href="#faq" class="footer-link">Вопросы</a>
+          <a href="#contacts" class="footer-link">Контакты</a>
+        </div>
+
+        <div class="footer-col">
+          <span class="footer-col__title">КОНТАКТЫ</span>
+          <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="footer-link" id="footer-tg-link">Telegram - @anisova_sssk</a>
+          <a href="https://instagram.com/anisova_sssk" target="_blank" rel="noopener" class="footer-link" id="footer-ig-link">Instagram* - anisova_sssk</a>
+          <p class="footer-link" style="margin:0" data-field="contacts.clubName">Фитнес-клуб «Экстрим Фитнес»</p>
+          <p class="footer-muted" data-field="contacts.addressShort">ул. Геодезическая, 4/1, Новосибирск</p>
+          <p class="footer-muted" data-field="contacts.hours">Пн-сб, 8:00-21:00</p>
+        </div>
+      </div>
+
+      <div class="footer-divider"></div>
+
+      <div class="footer-legal">
+        <p class="caption" id="footer-self-employed" hidden></p>
+        <p class="caption" data-field="legal.medicalDisclaimer">Тренировки носят информационный характер и не являются медицинской услугой. Результаты индивидуальны.</p>
+        <p class="caption" data-field="legal.metaDisclaimer">*Meta Platforms Inc. признана экстремистской организацией на территории РФ</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Лайтбокс для фото результатов -->
+  <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-label="Просмотр фото">
+    <button type="button" class="lightbox__close" id="lightbox-close" aria-label="Закрыть">&times;</button>
+    <button type="button" class="lightbox__nav lightbox__nav--prev" id="lightbox-prev" aria-label="Предыдущее фото">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="lightbox__stage">
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="lightbox__img" id="lightbox-img">
+    </div>
+    <button type="button" class="lightbox__nav lightbox__nav--next" id="lightbox-next" aria-label="Следующее фото">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M7.5 15L12.5 10L7.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="lightbox__counter" id="lightbox-counter">1 / 4</div>
+  </div>
+
+  <!-- Плавающая кнопка записи на мобильном -->
+  <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="floating-cta" id="floating-cta" data-tg-link="hero" aria-label="Написать в Telegram">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M21.2 4.6L2.9 11.7C1.7 12.2 1.7 13.1 2.7 13.4L7.4 14.9L18.2 8.1C18.7 7.8 19.2 8 18.8 8.3L10 16.3L9.7 21C10.2 21 10.4 20.8 10.7 20.5L13 18.3L17.7 21.8C18.6 22.3 19.2 22 19.4 21L22.5 6.3C22.8 5 22 4.3 21.2 4.6Z" fill="currentColor"/>
+    </svg>
+    <span>Написать в Telegram</span>
+  </a>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

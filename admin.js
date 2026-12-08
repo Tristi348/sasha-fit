@@ -1,0 +1,831 @@
+/* =========================================================
+   admin.js - редактор сайта с автосжатием фото и GitHub API
+   ========================================================= */
+
+const STORAGE_KEYS = {
+  token: "site_alexandra_gh_token",
+  repo: "site_alexandra_gh_repo",
+  branch: "site_alexandra_gh_branch",
+  preview: "site_alexandra_preview"
+};
+
+let state = null;
+let mode = "local"; // "github" | "local"
+let ghConfig = { token: "", repo: "", branch: "main" };
+let pendingUploads = {}; // { "hero.photo": { filename, base64, dataUrl, sizeKb } }
+let isDirty = false;
+
+function detectGitHubRepo() {
+  const host = window.location.hostname;
+  if (host.endsWith(".github.io")) {
+    const owner = host.replace(/\.github\.io$/, "");
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    const repo = parts.length > 1 ? parts[0] : `${owner}.github.io`;
+    return `${owner}/${repo}`;
+  }
+  return "";
+}
+
+function parseMagicHash() {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return false;
+  const params = new URLSearchParams(hash);
+  const token = params.get("token");
+  if (!token) return false;
+  const repo = params.get("repo") || detectGitHubRepo() || localStorage.getItem(STORAGE_KEYS.repo) || "";
+  const branch = params.get("branch") || "main";
+  localStorage.setItem(STORAGE_KEYS.token, token.trim());
+  if (repo) localStorage.setItem(STORAGE_KEYS.repo, repo.trim());
+  localStorage.setItem(STORAGE_KEYS.branch, branch.trim());
+  // Immediately remove secret token from URL bar
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  return true;
+}
+
+function setByPath(obj, path, value) {
+  const keys = path.split(".");
+  let cur = obj;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (!cur[keys[i]] || typeof cur[keys[i]] !== "object") cur[keys[i]] = {};
+    cur = cur[keys[i]];
+  }
+  cur[keys[keys.length - 1]] = value;
+}
+
+function getByPath(obj, path) {
+  return path.split(".").reduce((acc, k) => (acc && acc[k] !== undefined ? acc[k] : ""), obj);
+}
+
+function markDirty() {
+  isDirty = true;
+  setStatus("Есть несохранённые правки", "is-dirty");
+}
+
+function setStatus(text, cls = "") {
+  const el = document.getElementById("save-status");
+  if (!el) return;
+  el.textContent = text;
+  el.className = `save-status ${cls}`.trim();
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+function base64ToUtf8(b64) {
+  const clean = b64.replace(/\s+/g, "");
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+async function ghRequest(path, options = {}) {
+  const url = `https://api.github.com/repos/${ghConfig.repo}/${path}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${ghConfig.token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Ошибка GitHub (${res.status}): ${errText.slice(0, 140)}`);
+  }
+  return res.json();
+}
+
+async function loadDataFromSource() {
+  if (mode === "github") {
+    const file = await ghRequest(`contents/data.json?ref=${encodeURIComponent(ghConfig.branch)}`);
+    return JSON.parse(base64ToUtf8(file.content));
+  }
+  const savedPreview = localStorage.getItem(STORAGE_KEYS.preview);
+  if (savedPreview) {
+    try {
+      return JSON.parse(savedPreview);
+    } catch {}
+  }
+  const res = await fetch(`data.json?v=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Не удалось загрузить data.json");
+  return res.json();
+}
+
+async function putGitHubFile(filePath, base64Content, commitMessage) {
+  let sha = undefined;
+  try {
+    const existing = await ghRequest(`contents/${filePath}?ref=${encodeURIComponent(ghConfig.branch)}`);
+    sha = existing.sha;
+  } catch {
+    // New file - no sha needed
+  }
+  return ghRequest(`contents/${filePath}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      message: commitMessage,
+      content: base64Content,
+      branch: ghConfig.branch,
+      ...(sha ? { sha } : {})
+    })
+  });
+}
+
+/* ---------- Image compression directly in browser ---------- */
+
+function compressImageFile(file, maxSide = 1400, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Неподдерживаемый формат фото"));
+      img.onload = () => {
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (Math.max(w, h) > maxSide) {
+          const scale = maxSide / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#F4F1EC";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const base64 = dataUrl.split(",")[1];
+        const sizeKb = Math.round((base64.length * 3) / 4 / 1024);
+        resolve({ dataUrl, base64, sizeKb, w, h });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- Render Editors ---------- */
+
+function renderAllEditors() {
+  // Simple bound inputs
+  document.querySelectorAll("[data-bind]").forEach((el) => {
+    const path = el.getAttribute("data-bind");
+    el.value = getByPath(state, path) ?? "";
+  });
+
+  // Theme buttons
+  document.querySelectorAll("[data-theme-val]").forEach((btn) => {
+    btn.classList.toggle("is-selected", btn.getAttribute("data-theme-val") === (state.theme || "amber"));
+  });
+
+  // Floating CTA checkbox
+  const floatCb = document.getElementById("f-floating-cta");
+  if (floatCb) floatCb.checked = state.site?.showFloatingCta !== false;
+
+  renderHelpEditor();
+  renderStatsEditor();
+  renderEducationEditor();
+  renderProgramsEditor();
+  renderPhotosEditor();
+  renderReviewsEditor();
+  renderFaqEditor();
+}
+
+function renderHelpEditor() {
+  const wrap = document.getElementById("help-editor");
+  if (!wrap) return;
+  const items = state.help?.items || [];
+  wrap.innerHTML = items.map((item, i) => `
+    <div class="item-box">
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Карточка ${i + 1} - заголовок</span>
+          <input type="text" class="field__input" data-help-idx="${i}" data-help-key="title" value="${escAttr(item.title)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Подпись</span>
+          <input type="text" class="field__input" data-help-idx="${i}" data-help-key="text" value="${escAttr(item.text)}">
+        </label>
+      </div>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-help-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-help-idx"));
+      const key = inp.getAttribute("data-help-key");
+      state.help.items[idx][key] = inp.value;
+      markDirty();
+    });
+  });
+}
+
+function renderStatsEditor() {
+  const wrap = document.getElementById("stats-editor");
+  if (!wrap) return;
+  const stats = state.about?.stats || [];
+  wrap.innerHTML = stats.map((st, i) => `
+    <div class="item-box">
+      <label class="field">
+        <span class="field__label">Цифра ${i + 1}</span>
+        <input type="text" class="field__input" data-stat-idx="${i}" data-stat-key="value" value="${escAttr(st.value)}">
+      </label>
+      <label class="field">
+        <span class="field__label">Подпись</span>
+        <input type="text" class="field__input" data-stat-idx="${i}" data-stat-key="label" value="${escAttr(st.label)}">
+      </label>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-stat-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-stat-idx"));
+      const key = inp.getAttribute("data-stat-key");
+      state.about.stats[idx][key] = inp.value;
+      markDirty();
+    });
+  });
+}
+
+function renderEducationEditor() {
+  const wrap = document.getElementById("edu-editor");
+  if (!wrap) return;
+  const items = state.education?.items || [];
+  wrap.innerHTML = items.map((item, i) => `
+    <div class="item-box">
+      <div class="item-box__head">
+        <span class="item-box__title">Пункт ${String(i + 1).padStart(2, "0")}</span>
+        <div class="item-box__actions">
+          <button type="button" class="btn btn--danger" data-edu-del="${i}">Удалить</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Название</span>
+          <input type="text" class="field__input" data-edu-idx="${i}" data-edu-key="title" value="${escAttr(item.title)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Тег справа (например: ТРЕНИРОВКИ)</span>
+          <input type="text" class="field__input" data-edu-idx="${i}" data-edu-key="badge" value="${escAttr(item.badge)}">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field__label">Учебное заведение / подпись (можно оставить пустым)</span>
+        <input type="text" class="field__input" data-edu-idx="${i}" data-edu-key="subtitle" value="${escAttr(item.subtitle)}">
+      </label>
+      <label class="field">
+        <span class="field__label">Теги-направления через запятую (если есть)</span>
+        <input type="text" class="field__input" data-edu-idx="${i}" data-edu-key="chips" value="${escAttr((item.chips || []).join(", "))}">
+      </label>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-edu-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-edu-idx"));
+      const key = inp.getAttribute("data-edu-key");
+      if (key === "chips") {
+        state.education.items[idx].chips = inp.value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else {
+        state.education.items[idx][key] = inp.value;
+      }
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-edu-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-edu-del"));
+      state.education.items.splice(idx, 1);
+      state.education.items.forEach((it, k) => { it.num = String(k + 1).padStart(2, "0"); });
+      renderEducationEditor();
+      markDirty();
+    });
+  });
+}
+
+function renderProgramsEditor() {
+  const wrap = document.getElementById("programs-editor");
+  if (!wrap) return;
+  const cards = state.programs?.cards || [];
+  wrap.innerHTML = cards.map((card, i) => `
+    <div class="item-box">
+      <div class="item-box__head">
+        <span class="item-box__title">Тариф ${i + 1}: ${escHtml(card.title)}</span>
+        <label class="checkbox-row">
+          <input type="checkbox" data-prog-idx="${i}" data-prog-key="featured" ${card.featured ? "checked" : ""}>
+          <span>Тёмная акцентная карточка</span>
+        </label>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Название</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="title" value="${escAttr(card.title)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Бейдж (например: ХИТ - можно пустым)</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="badge" value="${escAttr(card.badge)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Цена</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="price" value="${escAttr(card.price)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Период рядом с ценой (например: в месяц)</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="period" value="${escAttr(card.period)}">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field__label">Короткое описание</span>
+        <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="subtitle" value="${escAttr(card.subtitle)}">
+      </label>
+      <label class="field">
+        <span class="field__label">Что входит (каждый пункт с новой строки)</span>
+        <textarea class="field__textarea" data-prog-idx="${i}" data-prog-key="features">${escHtml((card.features || []).join("\n"))}</textarea>
+      </label>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Текст кнопки</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="buttonText" value="${escAttr(card.buttonText)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Автосообщение в Telegram</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="tgMessage" value="${escAttr(card.tgMessage)}">
+        </label>
+      </div>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-prog-idx]").forEach((inp) => {
+    const evt = inp.type === "checkbox" ? "change" : "input";
+    inp.addEventListener(evt, () => {
+      const idx = Number(inp.getAttribute("data-prog-idx"));
+      const key = inp.getAttribute("data-prog-key");
+      if (key === "featured") {
+        state.programs.cards[idx].featured = inp.checked;
+      } else if (key === "features") {
+        state.programs.cards[idx].features = inp.value
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else {
+        state.programs.cards[idx][key] = inp.value;
+      }
+      markDirty();
+    });
+  });
+}
+
+function renderPhotosEditor() {
+  const wrap = document.getElementById("photos-editor");
+  if (!wrap) return;
+
+  const slots = [
+    { key: "hero.photo", label: "Фото на первом экране", src: state.hero?.photo || "" },
+    { key: "about.photo", label: "Фото в блоке «Обо мне»", src: state.about?.photo || "" },
+    ...(state.results?.photos || []).map((ph, idx) => ({
+      key: `results.photos.${idx}.src`,
+      altKey: `results.photos.${idx}.alt`,
+      label: `Фото результата ${idx + 1}`,
+      src: ph.src || "",
+      alt: ph.alt || ""
+    }))
+  ];
+
+  wrap.innerHTML = slots.map((slot) => {
+    const pending = pendingUploads[slot.key];
+    const thumbSrc = pending ? pending.dataUrl : slot.src;
+    const statusHtml = pending
+      ? `<span class="photo-slot__status">Готово к загрузке (${pending.sizeKb} КБ) ✓</span>`
+      : "";
+    return `
+      <div class="photo-slot">
+        <img src="${escAttr(thumbSrc)}" alt="${escAttr(slot.label)}" class="photo-slot__thumb">
+        <div class="photo-slot__info">
+          <span class="photo-slot__name">${escHtml(slot.label)}</span>
+          ${statusHtml}
+          <label class="file-label">
+            <span>Заменить фото</span>
+            <input type="file" accept="image/*" data-photo-key="${escAttr(slot.key)}">
+          </label>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  wrap.querySelectorAll("[data-photo-key]").forEach((input) => {
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const key = input.getAttribute("data-photo-key");
+      setStatus("Сжимаем фото...", "is-dirty");
+      try {
+        const res = await compressImageFile(file);
+        const safeSlot = key.replace(/[^a-z0-9]+/gi, "-");
+        const filename = `assets/photo-${safeSlot}-${Date.now()}.jpg`;
+        pendingUploads[key] = {
+          filename,
+          base64: res.base64,
+          dataUrl: res.dataUrl,
+          sizeKb: res.sizeKb
+        };
+        if (mode === "local") {
+          setByPath(state, key, res.dataUrl);
+        }
+        renderPhotosEditor();
+        markDirty();
+      } catch (err) {
+        setStatus(err.message || "Не удалось обработать фото", "is-err");
+      }
+    });
+  });
+}
+
+function renderReviewsEditor() {
+  const wrap = document.getElementById("reviews-editor");
+  if (!wrap) return;
+  const reviews = state.results?.reviews || [];
+  wrap.innerHTML = reviews.map((rev, i) => `
+    <div class="item-box">
+      <div class="item-box__head">
+        <span class="item-box__title">Отзыв ${i + 1}</span>
+        <div class="item-box__actions">
+          <button type="button" class="icon-btn" data-rev-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} title="Выше">↑</button>
+          <button type="button" class="icon-btn" data-rev-move="${i}" data-dir="1" ${i === reviews.length - 1 ? "disabled" : ""} title="Ниже">↓</button>
+          <button type="button" class="btn btn--danger" data-rev-del="${i}">Удалить</button>
+        </div>
+      </div>
+      <label class="field">
+        <span class="field__label">Текст отзыва</span>
+        <textarea class="field__textarea" data-rev-idx="${i}" data-rev-key="text">${escHtml(rev.text)}</textarea>
+      </label>
+      <label class="field">
+        <span class="field__label">Ник или имя автора</span>
+        <input type="text" class="field__input" data-rev-idx="${i}" data-rev-key="author" value="${escAttr(rev.author)}" placeholder="@nickname">
+      </label>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-rev-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-rev-idx"));
+      const key = inp.getAttribute("data-rev-key");
+      state.results.reviews[idx][key] = inp.value;
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-rev-move]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-rev-move"));
+      const dir = Number(btn.getAttribute("data-dir"));
+      const target = idx + dir;
+      if (target < 0 || target >= state.results.reviews.length) return;
+      const arr = state.results.reviews;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      renderReviewsEditor();
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-rev-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-rev-del"));
+      state.results.reviews.splice(idx, 1);
+      renderReviewsEditor();
+      markDirty();
+    });
+  });
+}
+
+function renderFaqEditor() {
+  const wrap = document.getElementById("faq-editor");
+  if (!wrap) return;
+  const items = state.faq?.items || [];
+  wrap.innerHTML = items.map((item, i) => `
+    <div class="item-box">
+      <div class="item-box__head">
+        <span class="item-box__title">Вопрос ${i + 1}</span>
+        <div class="item-box__actions">
+          <button type="button" class="icon-btn" data-faq-move="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} title="Выше">↑</button>
+          <button type="button" class="icon-btn" data-faq-move="${i}" data-dir="1" ${i === items.length - 1 ? "disabled" : ""} title="Ниже">↓</button>
+          <button type="button" class="btn btn--danger" data-faq-del="${i}">Удалить</button>
+        </div>
+      </div>
+      <label class="field">
+        <span class="field__label">Вопрос</span>
+        <input type="text" class="field__input" data-faq-idx="${i}" data-faq-key="question" value="${escAttr(item.question)}">
+      </label>
+      <label class="field">
+        <span class="field__label">Ответ</span>
+        <textarea class="field__textarea" data-faq-idx="${i}" data-faq-key="answer">${escHtml(item.answer)}</textarea>
+      </label>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-faq-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-faq-idx"));
+      const key = inp.getAttribute("data-faq-key");
+      state.faq.items[idx][key] = inp.value;
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-faq-move]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-faq-move"));
+      const dir = Number(btn.getAttribute("data-dir"));
+      const target = idx + dir;
+      if (target < 0 || target >= state.faq.items.length) return;
+      const arr = state.faq.items;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      renderFaqEditor();
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-faq-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-faq-del"));
+      state.faq.items.splice(idx, 1);
+      renderFaqEditor();
+      markDirty();
+    });
+  });
+}
+
+function escHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escAttr(str) {
+  return escHtml(str).replace(/"/g, "&quot;");
+}
+
+/* ---------- Save & Publish ---------- */
+
+function savePreviewToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.preview, JSON.stringify(state));
+    return true;
+  } catch {
+    setStatus("Фото слишком большие для локального предпросмотра - опубликуй на сайт", "is-err");
+    return false;
+  }
+}
+
+function downloadJsonFile() {
+  const clean = JSON.parse(JSON.stringify(state));
+  const blob = new Blob([JSON.stringify(clean, null, 2)], { type: "application/json;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "data.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function publishChanges() {
+  const btn = document.getElementById("publish-btn");
+
+  // Sync social URLs from usernames automatically
+  const tg = (state.contacts?.telegramUsername || "").replace(/^@/, "").trim();
+  const ig = (state.contacts?.instagramUsername || "").replace(/^@/, "").trim();
+  if (tg) state.contacts.telegramUrl = `https://t.me/${tg}`;
+  if (ig) state.contacts.instagramUrl = `https://instagram.com/${ig}`;
+
+  if (mode === "local") {
+    savePreviewToStorage();
+    downloadJsonFile();
+    isDirty = false;
+    setStatus("Сохранено для предпросмотра и скачан файл data.json ✓", "is-ok");
+    return;
+  }
+
+  btn.disabled = true;
+  setStatus("Сохраняем изменения на сайт...", "is-dirty");
+
+  try {
+    const uploadEntries = Object.entries(pendingUploads);
+    for (let i = 0; i < uploadEntries.length; i++) {
+      const [key, item] = uploadEntries[i];
+      setStatus(`Загружаем фото (${i + 1} из ${uploadEntries.length})...`, "is-dirty");
+      await putGitHubFile(item.filename, item.base64, `Обновлено фото через админку (${item.filename})`);
+      setByPath(state, key, item.filename);
+    }
+
+    setStatus("Публикуем обновлённые тексты...", "is-dirty");
+    const jsonString = JSON.stringify(state, null, 2) + "\n";
+    await putGitHubFile("data.json", utf8ToBase64(jsonString), "Обновление контента через admin.html");
+
+    pendingUploads = {};
+    localStorage.removeItem(STORAGE_KEYS.preview);
+    isDirty = false;
+    renderPhotosEditor();
+    setStatus("Готово! Сайт обновится у всех через 30-60 секунд ✓", "is-ok");
+  } catch (err) {
+    setStatus(err.message || "Не удалось сохранить. Проверь ключ доступа.", "is-err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------- Boot & Events ---------- */
+
+async function openEditor(selectedMode) {
+  mode = selectedMode;
+  const authScreen = document.getElementById("auth-screen");
+  const adminApp = document.getElementById("admin-app");
+  const badge = document.getElementById("mode-badge");
+  const pubBtn = document.getElementById("publish-btn");
+
+  try {
+    state = await loadDataFromSource();
+  } catch (err) {
+    showAuthError(err.message || "Не удалось подключиться. Проверь ключ и имя репозитория.");
+    return;
+  }
+
+  authScreen.hidden = true;
+  adminApp.hidden = false;
+
+  if (mode === "github") {
+    badge.textContent = `Подключено: ${ghConfig.repo}`;
+    badge.className = "mode-badge";
+    pubBtn.textContent = "Сохранить на сайте";
+  } else {
+    badge.textContent = "Режим проверки (локально)";
+    badge.className = "mode-badge mode-badge--local";
+    pubBtn.textContent = "Сохранить data.json";
+  }
+
+  renderAllEditors();
+  setStatus("Все изменения сохранены");
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById("auth-error");
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = !msg;
+}
+
+function bindStaticEvents() {
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.getAttribute("data-tab");
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-panel") === tab));
+    });
+  });
+
+  // Bound inputs
+  document.querySelectorAll("[data-bind]").forEach((el) => {
+    el.addEventListener("input", () => {
+      setByPath(state, el.getAttribute("data-bind"), el.value);
+      markDirty();
+    });
+  });
+
+  // Theme swatches
+  document.querySelectorAll("[data-theme-val]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.theme = btn.getAttribute("data-theme-val");
+      document.querySelectorAll("[data-theme-val]").forEach((b) => b.classList.toggle("is-selected", b === btn));
+      markDirty();
+    });
+  });
+
+  // Floating CTA toggle
+  document.getElementById("f-floating-cta")?.addEventListener("change", (e) => {
+    if (!state.site) state.site = {};
+    state.site.showFloatingCta = e.target.checked;
+    markDirty();
+  });
+
+  // Add buttons
+  document.getElementById("add-edu-btn")?.addEventListener("click", () => {
+    const nextNum = String((state.education.items?.length || 0) + 1).padStart(2, "0");
+    state.education.items.push({ num: nextNum, title: "", subtitle: "", badge: "ОБУЧЕНИЕ", chips: [] });
+    renderEducationEditor();
+    markDirty();
+  });
+
+  document.getElementById("add-review-btn")?.addEventListener("click", () => {
+    state.results.reviews.push({ text: "", author: "@" });
+    renderReviewsEditor();
+    markDirty();
+  });
+
+  document.getElementById("add-faq-btn")?.addEventListener("click", () => {
+    state.faq.items.push({ question: "", answer: "" });
+    renderFaqEditor();
+    markDirty();
+  });
+
+  // Preview, Download, Publish, Logout
+  const openPreview = () => {
+    if (savePreviewToStorage()) {
+      window.open("index.html?preview=1", "_blank", "noopener");
+    }
+  };
+  document.getElementById("preview-btn")?.addEventListener("click", openPreview);
+  document.getElementById("save-preview-btn")?.addEventListener("click", openPreview);
+  document.getElementById("download-json-btn")?.addEventListener("click", downloadJsonFile);
+  document.getElementById("publish-btn")?.addEventListener("click", publishChanges);
+
+  document.getElementById("logout-btn")?.addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEYS.token);
+    localStorage.removeItem(STORAGE_KEYS.preview);
+    window.location.reload();
+  });
+
+  // Auth form
+  const tokenInput = document.getElementById("input-token");
+  const repoInput = document.getElementById("input-repo");
+  const branchInput = document.getElementById("input-branch");
+
+  const detectedRepo = detectGitHubRepo() || localStorage.getItem(STORAGE_KEYS.repo) || "";
+  if (repoInput) repoInput.value = detectedRepo;
+  if (branchInput) branchInput.value = localStorage.getItem(STORAGE_KEYS.branch) || "main";
+  if (!detectedRepo) {
+    document.getElementById("repo-details")?.setAttribute("open", "");
+  }
+
+  document.getElementById("toggle-token-btn")?.addEventListener("click", (e) => {
+    const isPwd = tokenInput.type === "password";
+    tokenInput.type = isPwd ? "text" : "password";
+    e.target.textContent = isPwd ? "Скрыть" : "Показать";
+  });
+
+  document.getElementById("auth-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    showAuthError("");
+    const token = tokenInput.value.trim();
+    const repo = repoInput.value.trim();
+    const branch = branchInput.value.trim() || "main";
+
+    if (!token) {
+      showAuthError("Вставь ключ доступа");
+      return;
+    }
+    if (!repo || !repo.includes("/")) {
+      document.getElementById("repo-details")?.setAttribute("open", "");
+      showAuthError("Укажи репозиторий в формате логин/название");
+      return;
+    }
+
+    ghConfig = { token, repo, branch };
+    const submitBtn = document.getElementById("auth-submit");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Проверяем ключ...";
+    try {
+      await ghRequest(`contents/data.json?ref=${encodeURIComponent(branch)}`);
+      localStorage.setItem(STORAGE_KEYS.token, token);
+      localStorage.setItem(STORAGE_KEYS.repo, repo);
+      localStorage.setItem(STORAGE_KEYS.branch, branch);
+      await openEditor("github");
+    } catch {
+      showAuthError("Не удалось подключиться. Проверь ключ доступа и название репозитория.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Войти и редактировать";
+    }
+  });
+
+  document.getElementById("local-mode-btn")?.addEventListener("click", () => openEditor("local"));
+}
+
+async function initAdmin() {
+  parseMagicHash();
+  bindStaticEvents();
+
+  const savedToken = localStorage.getItem(STORAGE_KEYS.token) || "";
+  const savedRepo = localStorage.getItem(STORAGE_KEYS.repo) || detectGitHubRepo();
+  const savedBranch = localStorage.getItem(STORAGE_KEYS.branch) || "main";
+
+  if (savedToken && savedRepo) {
+    ghConfig = { token: savedToken, repo: savedRepo, branch: savedBranch };
+    await openEditor("github");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initAdmin);

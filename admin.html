@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Редактор сайта - Александра</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <!-- Экран входа -->
+  <section class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-brand__name">АЛЕКСАНДРА</span>
+        <span class="auth-brand__sub">Редактор сайта</span>
+      </div>
+      <p class="auth-desc">Вставь ключ доступа один раз - телефон запомнит его, и дальше можно будет менять цены, фото, отзывы и ИНН в пару нажатий.</p>
+
+      <div class="alert alert--err" id="auth-error" hidden></div>
+
+      <form id="auth-form" class="item-list">
+        <label class="field">
+          <span class="field__label">Ключ доступа</span>
+          <div class="field__row">
+            <input type="password" class="field__input" id="input-token" placeholder="Вставь ключ сюда" autocomplete="off">
+            <button type="button" class="btn btn--outline btn--sm" id="toggle-token-btn">Показать</button>
+          </div>
+        </label>
+
+        <details class="auth-details" id="repo-details">
+          <summary>Настройки подключения (обычно заполняются сами)</summary>
+          <div class="auth-details__body">
+            <label class="field">
+              <span class="field__label">Репозиторий GitHub (логин/название)</span>
+              <input type="text" class="field__input" id="input-repo" placeholder="например: alexandra-fit/site">
+            </label>
+            <label class="field">
+              <span class="field__label">Ветка</span>
+              <input type="text" class="field__input" id="input-branch" value="main">
+            </label>
+          </div>
+        </details>
+
+        <button type="submit" class="btn btn--primary btn--full" id="auth-submit">Войти и редактировать</button>
+      </form>
+
+      <button type="button" class="btn btn--outline btn--full" id="local-mode-btn">Открыть в режиме проверки (без публикации)</button>
+    </div>
+  </section>
+
+  <!-- Основной интерфейс редактора -->
+  <div id="admin-app" hidden>
+    <header class="admin-header">
+      <div class="admin-header__inner">
+        <div class="admin-header__left">
+          <div class="auth-brand">
+            <span class="auth-brand__name">АЛЕКСАНДРА</span>
+            <span class="auth-brand__sub">Редактор сайта</span>
+          </div>
+          <span class="mode-badge" id="mode-badge">Подключено к сайту</span>
+        </div>
+        <div class="admin-header__right">
+          <button type="button" class="btn btn--outline btn--sm" id="preview-btn">Предпросмотр ↗</button>
+          <a href="index.html" target="_blank" rel="noopener" class="btn btn--outline btn--sm">Открыть сайт ↗</a>
+          <button type="button" class="btn btn--outline btn--sm" id="logout-btn">Выйти</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <nav class="tabs" role="tablist" aria-label="Разделы сайта">
+        <button type="button" class="tab-btn is-active" data-tab="main" role="tab">Главное и контакты</button>
+        <button type="button" class="tab-btn" data-tab="about" role="tab">Обо мне и образование</button>
+        <button type="button" class="tab-btn" data-tab="programs" role="tab">Программы и цены</button>
+        <button type="button" class="tab-btn" data-tab="photos" role="tab">Фотографии</button>
+        <button type="button" class="tab-btn" data-tab="reviews" role="tab">Отзывы</button>
+        <button type="button" class="tab-btn" data-tab="faq" role="tab">Вопросы (FAQ)</button>
+        <button type="button" class="tab-btn" data-tab="legal" role="tab">Реквизиты (ИНН)</button>
+      </nav>
+
+      <!-- 1. Главное и контакты -->
+      <section class="tab-panel is-active" data-panel="main">
+        <div class="card">
+          <h2 class="card__title">Цвет акцента сайта</h2>
+          <p class="card__hint">Можно переключить оформление всего сайта в один клик.</p>
+          <div class="theme-picker" id="theme-picker">
+            <button type="button" class="theme-option" data-theme-val="amber">
+              <span class="theme-swatch theme-swatch--amber"></span>
+              <span>
+                <span class="theme-option__title">Янтарь</span>
+                <span class="theme-option__sub">Тёплый терракотовый акцент</span>
+              </span>
+            </button>
+            <button type="button" class="theme-option" data-theme-val="pine">
+              <span class="theme-swatch theme-swatch--pine"></span>
+              <span>
+                <span class="theme-option__title">Хвоя</span>
+                <span class="theme-option__sub">Спокойный изумрудный акцент</span>
+              </span>
+            </button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="f-floating-cta">
+            <span>Показывать плавающую кнопку «Написать в Telegram» на телефоне</span>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Первый экран</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Верхний бейдж</span>
+              <input type="text" class="field__input" data-bind="hero.topBadge">
+            </label>
+            <label class="field">
+              <span class="field__label">Плашка мест на фото</span>
+              <input type="text" class="field__input" data-bind="hero.scarcityBadge">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок (строка 1)</span>
+              <input type="text" class="field__input" data-bind="hero.titleLine1">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок (строка 2)</span>
+              <input type="text" class="field__input" data-bind="hero.titleLine2">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field__label">Описание под заголовком</span>
+            <textarea class="field__textarea" data-bind="hero.subtitle"></textarea>
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Текст главной кнопки</span>
+              <input type="text" class="field__input" data-bind="hero.primaryBtn">
+            </label>
+            <label class="field">
+              <span class="field__label">Подпись под кнопками</span>
+              <input type="text" class="field__input" data-bind="hero.note">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field__label">Автосообщение в Telegram (подставляется клиентке само)</span>
+            <input type="text" class="field__input" data-bind="hero.primaryTgMessage">
+          </label>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Контакты и зал</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Ник в Telegram (без @)</span>
+              <input type="text" class="field__input" data-bind="contacts.telegramUsername">
+            </label>
+            <label class="field">
+              <span class="field__label">Ник в Instagram* (без @)</span>
+              <input type="text" class="field__input" data-bind="contacts.instagramUsername">
+            </label>
+            <label class="field">
+              <span class="field__label">Название клуба</span>
+              <input type="text" class="field__input" data-bind="contacts.clubName">
+            </label>
+            <label class="field">
+              <span class="field__label">Часы работы</span>
+              <input type="text" class="field__input" data-bind="contacts.hours">
+            </label>
+            <label class="field">
+              <span class="field__label">Полный адрес (в блоке «Контакты»)</span>
+              <input type="text" class="field__input" data-bind="contacts.address">
+            </label>
+            <label class="field">
+              <span class="field__label">Короткий адрес (в футере и при копировании)</span>
+              <input type="text" class="field__input" data-bind="contacts.addressShort">
+            </label>
+            <label class="field">
+              <span class="field__label">Подпись про метро</span>
+              <input type="text" class="field__input" data-bind="contacts.metroNote">
+            </label>
+            <label class="field">
+              <span class="field__label">Ссылка на карточку в 2ГИС</span>
+              <input type="url" class="field__input" data-bind="contacts.map2gisUrl">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Блок «С чем я помогаю»</h2>
+          <div class="item-list" id="help-editor"></div>
+        </div>
+      </section>
+
+      <!-- 2. Обо мне и образование -->
+      <section class="tab-panel" data-panel="about">
+        <div class="card">
+          <h2 class="card__title">Блок «Обо мне»</h2>
+          <label class="field">
+            <span class="field__label">Текст о себе</span>
+            <textarea class="field__textarea" data-bind="about.text"></textarea>
+          </label>
+          <div class="grid-3" id="stats-editor"></div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Блок «Образование»</h2>
+            <button type="button" class="btn btn--outline btn--sm" id="add-edu-btn">+ Добавить пункт</button>
+          </div>
+          <label class="field">
+            <span class="field__label">Наклонный стикер сверху</span>
+            <input type="text" class="field__input" data-bind="education.sticker">
+          </label>
+          <div class="item-list" id="edu-editor"></div>
+        </div>
+      </section>
+
+      <!-- 3. Программы и цены -->
+      <section class="tab-panel" data-panel="programs">
+        <div class="card">
+          <h2 class="card__title">Основные программы (3 карточки)</h2>
+          <div class="item-list" id="programs-editor"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Нижняя широкая карточка (пакет)</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Бейдж</span>
+              <input type="text" class="field__input" data-bind="programs.combo.badge">
+            </label>
+            <label class="field">
+              <span class="field__label">Текст кнопки</span>
+              <input type="text" class="field__input" data-bind="programs.combo.buttonText">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок</span>
+              <input type="text" class="field__input" data-bind="programs.combo.title">
+            </label>
+            <label class="field">
+              <span class="field__label">Цена и подпись</span>
+              <input type="text" class="field__input" data-bind="programs.combo.subtitle">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field__label">Автосообщение в Telegram</span>
+            <input type="text" class="field__input" data-bind="programs.combo.tgMessage">
+          </label>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Финальный тёмный блок внизу</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Заголовок (строка 1)</span>
+              <input type="text" class="field__input" data-bind="cta.titleLine1">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок (строка 2 - цветом акцента)</span>
+              <input type="text" class="field__input" data-bind="cta.titleLine2">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field__label">Текст призыва</span>
+            <textarea class="field__textarea" data-bind="cta.text"></textarea>
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Текст кнопки</span>
+              <input type="text" class="field__input" data-bind="cta.buttonText">
+            </label>
+            <label class="field">
+              <span class="field__label">Подпись под кнопкой</span>
+              <input type="text" class="field__input" data-bind="cta.note">
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Фотографии -->
+      <section class="tab-panel" data-panel="photos">
+        <div class="card">
+          <h2 class="card__title">Фотографии на сайте</h2>
+          <p class="card__hint">Выбери любое фото с телефона или компьютера - оно само аккуратно сожмётся для быстрой загрузки сайта.</p>
+          <div class="photos-grid" id="photos-editor"></div>
+        </div>
+      </section>
+
+      <!-- 5. Отзывы -->
+      <section class="tab-panel" data-panel="reviews">
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Карусель отзывов</h2>
+            <button type="button" class="btn btn--primary btn--sm" id="add-review-btn">+ Добавить отзыв</button>
+          </div>
+          <p class="card__hint">Смайлы можно оставлять - они красиво отображаются на сайте. Новые отзывы автоматически появятся в карусели.</p>
+          <div class="item-list" id="reviews-editor"></div>
+        </div>
+      </section>
+
+      <!-- 6. Вопросы FAQ -->
+      <section class="tab-panel" data-panel="faq">
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Частые вопросы (FAQ)</h2>
+            <button type="button" class="btn btn--primary btn--sm" id="add-faq-btn">+ Добавить вопрос</button>
+          </div>
+          <div class="item-list" id="faq-editor"></div>
+        </div>
+      </section>
+
+      <!-- 7. Реквизиты (ИНН) -->
+      <section class="tab-panel" data-panel="legal">
+        <div class="card">
+          <h2 class="card__title">Реквизиты самозанятой</h2>
+          <div class="note-box">
+            Пока поля <strong>ФИО</strong> и <strong>ИНН</strong> пустые - на сайте не показывается никаких заглушек. Как только впишешь свои данные и нажмёшь «Сохранить», строка сама аккуратно появится в самом низу сайта.
+          </div>
+          <div class="grid-3">
+            <label class="field">
+              <span class="field__label">Статус</span>
+              <input type="text" class="field__input" data-bind="legal.statusLabel" placeholder="Самозанятая">
+            </label>
+            <label class="field">
+              <span class="field__label">ФИО полностью</span>
+              <input type="text" class="field__input" data-bind="legal.fullName" placeholder="Например: Иванова Александра ...">
+            </label>
+            <label class="field">
+              <span class="field__label">ИНН (12 цифр)</span>
+              <input type="text" class="field__input" data-bind="legal.inn" placeholder="540000000000" inputmode="numeric">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Подписи в футере и резервная копия</h2>
+          <label class="field">
+            <span class="field__label">Дисклеймер про тренировки</span>
+            <textarea class="field__textarea" data-bind="legal.medicalDisclaimer"></textarea>
+          </label>
+          <label class="field">
+            <span class="field__label">Пометка про Meta</span>
+            <input type="text" class="field__input" data-bind="legal.metaDisclaimer">
+          </label>
+          <div>
+            <button type="button" class="btn btn--outline btn--sm" id="download-json-btn">Скачать резервную копию (data.json)</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Нижняя липкая панель сохранения -->
+    <div class="save-bar">
+      <div class="save-bar__inner">
+        <span class="save-status" id="save-status">Все изменения сохранены</span>
+        <div class="save-bar__actions">
+          <button type="button" class="btn btn--outline" id="save-preview-btn">Предпросмотр</button>
+          <button type="button" class="btn btn--accent" id="publish-btn">Сохранить на сайте</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
