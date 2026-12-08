@@ -9,6 +9,45 @@ const STORAGE_KEYS = {
   preview: "site_alexandra_preview"
 };
 
+const DEFAULT_WHEEL = {
+  enabled: true,
+  mode: "secret",
+  triggerLabel: "Бонус к записи",
+  bannerTitle: "Испытайте удачу - получите бонус к тренировкам",
+  bannerSubtitle: "Крутите колесо, выпадет ваш счастливый номер - напишите его в Telegram",
+  heading: "КОЛЕСО БОНУСОВ",
+  subtitle: "Крутите колесо - выпадет ваш счастливый номер. Отправьте его мне в Telegram, и я расскажу, какой бонус за ним скрыт!",
+  spinButtonText: "Крутить колесо",
+  tgButtonText: "Забрать бонус в Telegram →",
+  tgMessage: "Привет, Саша! Я крутила колесо на сайте, мне выпал номер {number} 🎡 Подскажи, какой это бонус?",
+  oneSpinPerDevice: true,
+  sectors: [
+    { num: "1", prize: "Скидка 500 ₽ на первый абонемент", active: true },
+    { num: "2", prize: "+2 тренировки в подарок к абонементу на 12 занятий", active: true },
+    { num: "3", prize: "Персональный разбор питания на неделю", active: true },
+    { num: "4", prize: "Скидка 10% на онлайн-ведение", active: true },
+    { num: "5", prize: "Бонус «Приведи подругу»: скидка 1 000 ₽ обеим", active: true },
+    { num: "6", prize: "Дополнительный разбор техники на 20 минут", active: true },
+    { num: "7", prize: "+1 тренировка в подарок к абонементу на 8 занятий", active: true },
+    { num: "8", prize: "Индивидуальный чек-лист домашних разминок", active: true }
+  ]
+};
+
+function ensureWheelDefaults(obj) {
+  if (!obj.wheel || typeof obj.wheel !== "object") {
+    obj.wheel = JSON.parse(JSON.stringify(DEFAULT_WHEEL));
+    return;
+  }
+  Object.keys(DEFAULT_WHEEL).forEach((k) => {
+    if (obj.wheel[k] === undefined) {
+      obj.wheel[k] = JSON.parse(JSON.stringify(DEFAULT_WHEEL[k]));
+    }
+  });
+  if (!Array.isArray(obj.wheel.sectors) || obj.wheel.sectors.length === 0) {
+    obj.wheel.sectors = JSON.parse(JSON.stringify(DEFAULT_WHEEL.sectors));
+  }
+}
+
 let state = null;
 let mode = "local"; // "github" | "local"
 let ghConfig = { token: "", repo: "", branch: "main" };
@@ -178,6 +217,8 @@ function compressImageFile(file, maxSide = 1400, quality = 0.84) {
 /* ---------- Render Editors ---------- */
 
 function renderAllEditors() {
+  ensureWheelDefaults(state);
+
   // Simple bound inputs
   document.querySelectorAll("[data-bind]").forEach((el) => {
     const path = el.getAttribute("data-bind");
@@ -200,6 +241,14 @@ function renderAllEditors() {
   const bannerCb = document.getElementById("f-banner-enabled");
   if (bannerCb) bannerCb.checked = Boolean(state.season.bannerEnabled);
 
+  // Wheel controls
+  const wheelEnCb = document.getElementById("f-wheel-enabled");
+  if (wheelEnCb) wheelEnCb.checked = state.wheel.enabled !== false;
+  const wheelModeSel = document.getElementById("f-wheel-mode");
+  if (wheelModeSel) wheelModeSel.value = state.wheel.mode === "open" ? "open" : "secret";
+  const wheelOneSpinCb = document.getElementById("f-wheel-onespin");
+  if (wheelOneSpinCb) wheelOneSpinCb.checked = state.wheel.oneSpinPerDevice !== false;
+
   // Combo discount checkbox
   const comboDiscCb = document.getElementById("f-combo-discount");
   if (comboDiscCb) comboDiscCb.checked = Boolean(state.programs?.combo?.discountEnabled);
@@ -211,6 +260,7 @@ function renderAllEditors() {
   renderPhotosEditor();
   renderReviewsEditor();
   renderFaqEditor();
+  renderWheelEditor();
 }
 
 function renderHelpEditor() {
@@ -715,6 +765,81 @@ function renderFaqEditor() {
   });
 }
 
+function renderWheelCheatsheet() {
+  const sheet = document.getElementById("wheel-cheatsheet");
+  if (!sheet) return;
+  const sectors = state.wheel?.sectors || [];
+  sheet.innerHTML = sectors.map((sec, i) => `
+    <div class="cheatsheet__row${sec.active === false ? " is-muted" : ""}">
+      <span class="cheatsheet__num">${escHtml(sec.num || String(i + 1))}</span>
+      <span>${escHtml(sec.prize || "Бонус не заполнен")}${sec.active === false ? " (не выпадает)" : ""}</span>
+    </div>
+  `).join("");
+}
+
+function renderWheelEditor() {
+  ensureWheelDefaults(state);
+  renderWheelCheatsheet();
+
+  const wrap = document.getElementById("wheel-sectors-editor");
+  if (!wrap) return;
+  const sectors = state.wheel.sectors || [];
+
+  wrap.innerHTML = sectors.map((sec, i) => `
+    <div class="item-box">
+      <div class="item-box__head">
+        <span class="item-box__title">Сектор ${i + 1}</span>
+        <div class="item-box__actions">
+          <button type="button" class="btn btn--danger" data-wheel-del="${i}" ${sectors.length <= 4 ? "disabled" : ""}>Удалить</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Цифра на колесе</span>
+          <input type="text" class="field__input" data-wheel-idx="${i}" data-wheel-key="num" value="${escAttr(sec.num)}" placeholder="${i + 1}">
+        </label>
+        <label class="field">
+          <span class="field__label">Какой бонус за этим номером</span>
+          <input type="text" class="field__input" data-wheel-idx="${i}" data-wheel-key="prize" value="${escAttr(sec.prize)}" placeholder="Например: +2 тренировки в подарок">
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" data-wheel-active="${i}" ${sec.active !== false ? "checked" : ""}>
+        <span>Может выпадать при вращении</span>
+      </label>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll("[data-wheel-idx]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-wheel-idx"));
+      const key = inp.getAttribute("data-wheel-key");
+      state.wheel.sectors[idx][key] = inp.value;
+      renderWheelCheatsheet();
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-wheel-active]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const idx = Number(cb.getAttribute("data-wheel-active"));
+      state.wheel.sectors[idx].active = cb.checked;
+      renderWheelCheatsheet();
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-wheel-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-wheel-del"));
+      if (state.wheel.sectors.length <= 4) return;
+      state.wheel.sectors.splice(idx, 1);
+      renderWheelEditor();
+      markDirty();
+    });
+  });
+}
+
 function escHtml(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -920,6 +1045,37 @@ function bindStaticEvents() {
     if (!state.programs) state.programs = {};
     if (!state.programs.combo) state.programs.combo = {};
     state.programs.combo.discountEnabled = e.target.checked;
+    markDirty();
+  });
+
+  // Wheel controls
+  document.getElementById("f-wheel-enabled")?.addEventListener("change", (e) => {
+    ensureWheelDefaults(state);
+    state.wheel.enabled = e.target.checked;
+    markDirty();
+  });
+
+  document.getElementById("f-wheel-mode")?.addEventListener("change", (e) => {
+    ensureWheelDefaults(state);
+    state.wheel.mode = e.target.value;
+    markDirty();
+  });
+
+  document.getElementById("f-wheel-onespin")?.addEventListener("change", (e) => {
+    ensureWheelDefaults(state);
+    state.wheel.oneSpinPerDevice = e.target.checked;
+    markDirty();
+  });
+
+  document.getElementById("add-wheel-sector-btn")?.addEventListener("click", () => {
+    ensureWheelDefaults(state);
+    if (state.wheel.sectors.length >= 12) {
+      setStatus("Максимум 12 секторов, чтобы цифры оставались крупными и читаемыми", "is-err");
+      return;
+    }
+    const nextNum = String(state.wheel.sectors.length + 1);
+    state.wheel.sectors.push({ num: nextNum, prize: "", active: true });
+    renderWheelEditor();
     markDirty();
   });
 
