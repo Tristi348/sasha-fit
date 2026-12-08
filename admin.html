@@ -111,6 +111,29 @@
         </div>
 
         <div class="card">
+          <h2 class="card__title">Сезонный эффект и акционная полоса</h2>
+          <p class="card__hint">Можно включать к Новому году, 8 Марта, лету или на время акций - лёгкие эффекты не тормозят на телефоне.</p>
+          <label class="field">
+            <span class="field__label">Эффект на сайте</span>
+            <select class="field__input" id="f-season-effect">
+              <option value="none">Выкл (обычный режим)</option>
+              <option value="winter">❄️ Зима / Новый год (мягкий падающий снег)</option>
+              <option value="spring">🌷 Весна / 8 Марта (лёгкие парящие лепестки)</option>
+              <option value="summer">☀️ Лето (тёплое солнечное свечение)</option>
+              <option value="promo">🎉 Праздник / Акция (лёгкое конфетти на 3 секунды)</option>
+            </select>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="f-banner-enabled">
+            <span>Показать цветную полосу объявления в самом верху сайта</span>
+          </label>
+          <label class="field">
+            <span class="field__label">Текст полосы объявления</span>
+            <input type="text" class="field__input" data-bind="season.bannerText" placeholder="Например: 🎄 Новогодняя скидка -15% на абонемент до 31 декабря">
+          </label>
+        </div>
+
+        <div class="card">
           <h2 class="card__title">Первый экран</h2>
           <div class="grid-2">
             <label class="field">
@@ -245,6 +268,14 @@
               <input type="text" class="field__input" data-bind="programs.combo.subtitle">
             </label>
           </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="f-combo-discount">
+            <span>Показать наклонную плашку скидки поверх карточки</span>
+          </label>
+          <label class="field">
+            <span class="field__label">Текст и величина скидки (например: -15% ДО 8 МАРТА)</span>
+            <input type="text" class="field__input" data-bind="programs.combo.discountText" placeholder="Например: СКИДКА 1 000 ₽">
+          </label>
           <label class="field">
             <span class="field__label">Автосообщение в Telegram</span>
             <input type="text" class="field__input" data-bind="programs.combo.tgMessage">
