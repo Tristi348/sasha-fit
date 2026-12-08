@@ -93,6 +93,10 @@ button {
   cursor: pointer;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .container {
   width: 100%;
   max-width: var(--container);
