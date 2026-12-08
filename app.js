@@ -1103,10 +1103,361 @@ function initFloatingMobileCta(data) {
       if (r.top < window.innerHeight * 0.9) nearBottom = true;
     }
     btn.classList.toggle("is-visible", pastHero && !nearBottom);
+    document.body.classList.toggle("has-floating-cta-visible", pastHero && !nearBottom);
   };
 
   window.addEventListener("scroll", update, { passive: true });
   update();
+}
+
+/* ---------- Fortune Wheel (Numbers -> Telegram) ---------- */
+
+const DEFAULT_WHEEL_CONFIG = {
+  enabled: true,
+  mode: "secret",
+  triggerLabel: "Бонус к записи",
+  bannerTitle: "Испытайте удачу - получите бонус к тренировкам",
+  bannerSubtitle: "Крутите колесо, выпадет ваш счастливый номер - напишите его в Telegram",
+  heading: "КОЛЕСО БОНУСОВ",
+  subtitle: "Крутите колесо - выпадет ваш счастливый номер. Отправьте его мне в Telegram, и я расскажу, какой бонус за ним скрыт!",
+  spinButtonText: "Крутить колесо",
+  tgButtonText: "Забрать бонус в Telegram →",
+  tgMessage: "Привет, Саша! Я крутила колесо на сайте, мне выпал номер {number} 🎡 Подскажи, какой это бонус?",
+  oneSpinPerDevice: true,
+  sectors: [
+    { num: "1", prize: "Скидка 500 ₽ на первый абонемент", active: true },
+    { num: "2", prize: "+2 тренировки в подарок к абонементу на 12 занятий", active: true },
+    { num: "3", prize: "Персональный разбор питания на неделю", active: true },
+    { num: "4", prize: "Скидка 10% на онлайн-ведение", active: true },
+    { num: "5", prize: "Бонус «Приведи подругу»: скидка 1 000 ₽ обеим", active: true },
+    { num: "6", prize: "Дополнительный разбор техники на 20 минут", active: true },
+    { num: "7", prize: "+1 тренировка в подарок к абонементу на 8 занятий", active: true },
+    { num: "8", prize: "Индивидуальный чек-лист домашних разминок", active: true }
+  ]
+};
+
+function burstWheelConfetti() {
+  const colors = [
+    getComputedStyle(document.documentElement).getPropertyValue("--ember").trim() || "#EE3F14",
+    "#141210",
+    "#F4F1EC",
+    "#F2B705",
+    "#157A62"
+  ];
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight * 0.42;
+
+  for (let i = 0; i < 28; i++) {
+    const el = document.createElement("span");
+    el.className = "wheel-confetti-piece";
+    el.style.left = `${cx}px`;
+    el.style.top = `${cy}px`;
+    el.style.backgroundColor = colors[i % colors.length];
+    const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+    const dist = 110 + Math.random() * 190;
+    const tx = Math.cos(angle) * dist;
+    const ty = Math.sin(angle) * dist + 140;
+    const rot = (Math.random() > 0.5 ? 1 : -1) * (320 + Math.random() * 380);
+    el.style.setProperty("--tx", `${tx.toFixed(0)}px`);
+    el.style.setProperty("--ty", `${ty.toFixed(0)}px`);
+    el.style.setProperty("--rot", `${rot.toFixed(0)}deg`);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+}
+
+function renderWheelSvg(svg, sectors) {
+  if (!svg || !sectors.length) return;
+  const n = sectors.length;
+  const cx = 160;
+  const cy = 160;
+  const r = 142;
+  const slice = 360 / n;
+
+  const parts = [];
+  // Outer rim
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="158" fill="#141210"/>`);
+  // Subtle rim dots
+  const dotCount = Math.max(16, n * 2);
+  for (let d = 0; d < dotCount; d++) {
+    const a = ((d * 360) / dotCount - 90) * (Math.PI / 180);
+    const dx = cx + 150 * Math.cos(a);
+    const dy = cy + 150 * Math.sin(a);
+    parts.push(`<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="2.6" fill="${d % 2 === 0 ? "var(--ember)" : "#F4F1EC"}" opacity="0.9"/>`);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const startDeg = i * slice - 90;
+    const endDeg = (i + 1) * slice - 90;
+    const startRad = (startDeg * Math.PI) / 180;
+    const endRad = (endDeg * Math.PI) / 180;
+
+    const x1 = cx + r * Math.cos(startRad);
+    const y1 = cy + r * Math.sin(startRad);
+    const x2 = cx + r * Math.cos(endRad);
+    const y2 = cy + r * Math.sin(endRad);
+    const largeArc = slice > 180 ? 1 : 0;
+
+    let fill;
+    let textColor;
+    if (n % 2 === 0) {
+      if (i % 4 === 0) {
+        fill = "var(--ember)";
+        textColor = "#FFFFFF";
+      } else if (i % 2 === 1) {
+        fill = "#141210";
+        textColor = "#F4F1EC";
+      } else {
+        fill = "#F4F1EC";
+        textColor = "#141210";
+      }
+    } else {
+      const palette = [
+        { bg: "var(--ember)", fg: "#FFFFFF" },
+        { bg: "#141210", fg: "#F4F1EC" },
+        { bg: "#F4F1EC", fg: "#141210" }
+      ];
+      const pick = i === n - 1 && n % 3 === 1 ? palette[1] : palette[i % 3];
+      fill = pick.bg;
+      textColor = pick.fg;
+    }
+
+    const dPath = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+    parts.push(`<path d="${dPath}" fill="${fill}" stroke="rgba(20,18,16,0.14)" stroke-width="1"/>`);
+
+    const midDeg = startDeg + slice / 2;
+    const midRad = (midDeg * Math.PI) / 180;
+    const textR = n >= 10 ? 102 : 96;
+    const tx = cx + textR * Math.cos(midRad);
+    const ty = cy + textR * Math.sin(midRad);
+    const label = escapeHtml(sectors[i].num || String(i + 1));
+    const fontSize = n >= 10 ? 19 : 24;
+
+    parts.push(
+      `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${textColor}" font-family="Montserrat, sans-serif" font-weight="800" font-size="${fontSize}" text-anchor="middle" dominant-baseline="central" transform="rotate(${(midDeg + 90).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${label}</text>`
+    );
+  }
+
+  // Inner subtle ring
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(244,241,236,0.22)" stroke-width="1.5"/>`);
+  svg.innerHTML = parts.join("");
+}
+
+function initFortuneWheel(data) {
+  const cfg = {
+    ...DEFAULT_WHEEL_CONFIG,
+    ...(data.wheel || {})
+  };
+  const sectors = Array.isArray(cfg.sectors) && cfg.sectors.length >= 2
+    ? cfg.sectors
+    : DEFAULT_WHEEL_CONFIG.sectors;
+
+  const fab = document.getElementById("wheel-fab");
+  const fabLabel = document.getElementById("wheel-fab-label");
+  const banner = document.getElementById("wheel-banner");
+  const bannerTitle = document.getElementById("wheel-banner-title");
+  const bannerSub = document.getElementById("wheel-banner-sub");
+  const bannerBtn = document.getElementById("wheel-banner-btn");
+  const modal = document.getElementById("wheel-modal");
+  const closeBtn = document.getElementById("wheel-modal-close");
+  const titleEl = document.getElementById("wheel-modal-title");
+  const subEl = document.getElementById("wheel-modal-sub");
+  const svg = document.getElementById("wheel-svg");
+  const rotor = document.getElementById("wheel-rotor");
+  const hubBtn = document.getElementById("wheel-hub-btn");
+  const spinArea = document.getElementById("wheel-spin-area");
+  const spinBtn = document.getElementById("wheel-spin-btn");
+  const resultBox = document.getElementById("wheel-result");
+  const resBadge = document.getElementById("wheel-result-badge");
+  const resTitle = document.getElementById("wheel-result-title");
+  const resPrize = document.getElementById("wheel-result-prize");
+  const resText = document.getElementById("wheel-result-text");
+  const tgBtn = document.getElementById("wheel-tg-btn");
+  const resetBtn = document.getElementById("wheel-reset-btn");
+
+  if (!modal || !svg || !rotor) return;
+
+  if (cfg.enabled === false) {
+    if (fab) fab.hidden = true;
+    if (banner) banner.hidden = true;
+    return;
+  }
+
+  // Show triggers & populate copy
+  if (fab) fab.hidden = false;
+  if (banner) banner.hidden = false;
+  if (bannerTitle && cfg.bannerTitle) bannerTitle.textContent = cfg.bannerTitle;
+  if (bannerSub && cfg.bannerSubtitle) bannerSub.textContent = cfg.bannerSubtitle;
+  if (titleEl && cfg.heading) titleEl.textContent = cfg.heading;
+  if (subEl && cfg.subtitle) subEl.textContent = cfg.subtitle;
+  if (spinBtn && cfg.spinButtonText) spinBtn.textContent = cfg.spinButtonText;
+  if (tgBtn && cfg.tgButtonText) tgBtn.textContent = cfg.tgButtonText;
+
+  renderWheelSvg(svg, sectors);
+
+  const isPreview = new URLSearchParams(window.location.search).get("preview") === "1";
+  const storageKey = isPreview ? "sasha_wheel_preview_v1" : "sasha_wheel_result_v1";
+  const oneSpin = cfg.oneSpinPerDevice !== false;
+  const tgUser = data.contacts?.telegramUsername || "anisova_sssk";
+
+  let currentRotation = 0;
+  let isSpinning = false;
+  let savedResult = null;
+
+  if (oneSpin) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const matchIdx = sectors.findIndex((s, idx) => (s.num || String(idx + 1)) === parsed.num);
+        if (matchIdx >= 0) {
+          savedResult = { ...parsed, idx: matchIdx, sector: sectors[matchIdx] };
+        }
+      }
+    } catch {}
+  }
+
+  function updateTriggerLabels() {
+    if (savedResult) {
+      if (fabLabel) fabLabel.textContent = `Ваш номер: № ${savedResult.num}`;
+      if (bannerBtn) bannerBtn.textContent = `Ваш номер: № ${savedResult.num} · Открыть →`;
+    } else {
+      if (fabLabel) fabLabel.textContent = cfg.triggerLabel || "Бонус к записи";
+      if (bannerBtn) bannerBtn.textContent = `${cfg.spinButtonText || "Крутить колесо"} →`;
+    }
+  }
+
+  function renderResultView(sector, idx) {
+    const num = sector.num || String(idx + 1);
+    const prize = sector.prize || "";
+    const isOpenMode = cfg.mode === "open";
+
+    if (resBadge) resBadge.textContent = `№ ${num}`;
+    if (resTitle) resTitle.textContent = `Выпал номер ${num}!`;
+
+    if (resPrize) {
+      if (isOpenMode && prize) {
+        resPrize.textContent = prize;
+        resPrize.hidden = false;
+      } else {
+        resPrize.hidden = true;
+      }
+    }
+
+    if (resText) {
+      resText.textContent = isOpenMode && prize
+        ? `Напишите мне в Telegram, чтобы закрепить этот бонус за собой ✨`
+        : `Напишите эту цифру мне в Telegram - я расскажу, какой бонус скрыт под номером ${num} ✨`;
+    }
+
+    const rawMsg = (cfg.tgMessage || DEFAULT_WHEEL_CONFIG.tgMessage)
+      .replace(/\{number\}/g, num)
+      .replace(/\{prize\}/g, prize);
+    if (tgBtn) tgBtn.href = buildTelegramLink(tgUser, rawMsg);
+
+    if (spinArea) spinArea.hidden = true;
+    if (resultBox) resultBox.hidden = false;
+    if (hubBtn) hubBtn.disabled = true;
+
+    if (resetBtn) {
+      if (isPreview) {
+        resetBtn.textContent = "Сбросить тест и покрутить снова";
+        resetBtn.hidden = false;
+      } else if (!oneSpin) {
+        resetBtn.textContent = "Крутить ещё раз";
+        resetBtn.hidden = false;
+      } else {
+        resetBtn.hidden = true;
+      }
+    }
+  }
+
+  function resetToReadyState() {
+    savedResult = null;
+    try { localStorage.removeItem(storageKey); } catch {}
+    if (spinArea) spinArea.hidden = false;
+    if (resultBox) resultBox.hidden = true;
+    if (spinBtn) {
+      spinBtn.disabled = false;
+      spinBtn.textContent = cfg.spinButtonText || "Крутить колесо";
+    }
+    if (hubBtn) hubBtn.disabled = false;
+    updateTriggerLabels();
+  }
+
+  function setModalOpen(open) {
+    modal.classList.toggle("is-open", open);
+    modal.setAttribute("aria-hidden", String(!open));
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+
+  // Restore saved spin if exists
+  if (savedResult) {
+    const slice = 360 / sectors.length;
+    const targetMod = (360 - ((savedResult.idx * slice + slice / 2) % 360)) % 360;
+    currentRotation = targetMod;
+    rotor.style.transition = "none";
+    rotor.style.transform = `rotate(${currentRotation}deg)`;
+    renderResultView(savedResult.sector, savedResult.idx);
+  }
+  updateTriggerLabels();
+
+  function spin() {
+    if (isSpinning) return;
+    if (oneSpin && savedResult) return;
+
+    const candidates = sectors
+      .map((s, idx) => ({ s, idx }))
+      .filter((x) => x.s.active !== false);
+    const pool = candidates.length > 0 ? candidates : sectors.map((s, idx) => ({ s, idx }));
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+
+    isSpinning = true;
+    if (spinBtn) {
+      spinBtn.disabled = true;
+      spinBtn.textContent = "Крутим...";
+    }
+    if (hubBtn) hubBtn.disabled = true;
+    if (resultBox) resultBox.hidden = true;
+
+    const slice = 360 / sectors.length;
+    const targetMod = (360 - ((pick.idx * slice + slice / 2) % 360)) % 360;
+    const jitter = (Math.random() - 0.5) * slice * 0.44;
+    const currentMod = ((currentRotation % 360) + 360) % 360;
+    const delta = (targetMod - currentMod + 360) % 360;
+
+    currentRotation = currentRotation + 5 * 360 + delta + jitter;
+    rotor.style.transition = "transform 4.2s cubic-bezier(0.15, 0.85, 0.2, 1)";
+    rotor.style.transform = `rotate(${currentRotation.toFixed(2)}deg)`;
+
+    setTimeout(() => {
+      isSpinning = false;
+      const num = pick.s.num || String(pick.idx + 1);
+      savedResult = { num, idx: pick.idx, sector: pick.s };
+      if (oneSpin) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ num, at: Date.now() }));
+        } catch {}
+      }
+      updateTriggerLabels();
+      renderResultView(pick.s, pick.idx);
+      burstWheelConfetti();
+    }, 4300);
+  }
+
+  fab?.addEventListener("click", () => setModalOpen(true));
+  bannerBtn?.addEventListener("click", () => setModalOpen(true));
+  closeBtn?.addEventListener("click", () => { if (!isSpinning) setModalOpen(false); });
+  modal.addEventListener("click", (e) => { if (e.target === modal && !isSpinning) setModalOpen(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.classList.contains("is-open") && !isSpinning) {
+      setModalOpen(false);
+    }
+  });
+
+  spinBtn?.addEventListener("click", spin);
+  hubBtn?.addEventListener("click", spin);
+  resetBtn?.addEventListener("click", resetToReadyState);
 }
 
 async function loadInlineSignature() {
@@ -1241,6 +1592,7 @@ async function init() {
   initCopyAddress(data);
   initLive2GisMap(data);
   initFloatingMobileCta(data);
+  initFortuneWheel(data);
   loadInlineSignature();
   initHeaderAndMenu();
   initRevealObserver();
