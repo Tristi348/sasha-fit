@@ -151,6 +151,22 @@
         </div>
         <div class="programs-grid" id="programs-grid"></div>
         <div class="combo-card reveal" id="combo-card"></div>
+        <div class="wheel-banner reveal" id="wheel-banner" hidden>
+          <div class="wheel-banner__left">
+            <span class="wheel-banner__icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M12 2.5V21.5M2.5 12H21.5M5.3 5.3L18.7 18.7M18.7 5.3L5.3 18.7" stroke="currentColor" stroke-width="1.4" opacity="0.55"/>
+                <circle cx="12" cy="12" r="2.8" fill="currentColor"/>
+              </svg>
+            </span>
+            <div class="wheel-banner__text">
+              <h3 class="wheel-banner__title" id="wheel-banner-title">Испытайте удачу - получите бонус к тренировкам</h3>
+              <p class="wheel-banner__sub" id="wheel-banner-sub">Крутите колесо, выпадет ваш счастливый номер - напишите его в Telegram</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn--accent wheel-banner__btn" id="wheel-banner-btn">Крутить колесо →</button>
+        </div>
       </div>
     </section>
 
@@ -333,6 +349,53 @@
     </button>
     <div class="lightbox__counter" id="lightbox-counter">1 / 4</div>
   </div>
+
+  <!-- Модальное окно «Колесо бонусов» -->
+  <div class="wheel-modal" id="wheel-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="wheel-modal-title">
+    <div class="wheel-modal__card">
+      <button type="button" class="wheel-modal__close" id="wheel-modal-close" aria-label="Закрыть">&times;</button>
+      <div class="wheel-modal__head">
+        <span class="tag tag--accent">БОНУС К ЗАПИСИ</span>
+        <h2 class="wheel-modal__title" id="wheel-modal-title">КОЛЕСО БОНУСОВ</h2>
+        <p class="wheel-modal__sub" id="wheel-modal-sub">Крутите колесо - выпадет ваш счастливый номер. Отправьте его мне в Telegram, и я расскажу, какой бонус за ним скрыт!</p>
+      </div>
+
+      <div class="wheel-stage">
+        <div class="wheel-pointer" aria-hidden="true"></div>
+        <div class="wheel-rotor" id="wheel-rotor">
+          <svg class="wheel-svg" id="wheel-svg" viewBox="0 0 320 320" aria-label="Колесо бонусов с номерами"></svg>
+        </div>
+        <button type="button" class="wheel-hub" id="wheel-hub-btn" aria-label="Крутить колесо">
+          <span>КРУТИ</span>
+        </button>
+      </div>
+
+      <div class="wheel-actions" id="wheel-spin-area">
+        <button type="button" class="btn btn--accent btn--full wheel-spin-btn" id="wheel-spin-btn">Крутить колесо</button>
+      </div>
+
+      <div class="wheel-result" id="wheel-result" hidden>
+        <div class="wheel-result__badge" id="wheel-result-badge">№ 1</div>
+        <h3 class="wheel-result__title" id="wheel-result-title">Выпал номер 1!</h3>
+        <p class="wheel-result__prize" id="wheel-result-prize" hidden></p>
+        <p class="wheel-result__text" id="wheel-result-text"></p>
+        <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="btn btn--accent btn--full" id="wheel-tg-btn">Забрать бонус в Telegram →</a>
+        <button type="button" class="wheel-reset-btn" id="wheel-reset-btn" hidden>Крутить ещё раз</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Плавающая кнопка «Колесо бонусов» -->
+  <button type="button" class="wheel-fab" id="wheel-fab" hidden aria-label="Открыть колесо бонусов">
+    <span class="wheel-fab__icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 2.5V21.5M2.5 12H21.5M5.3 5.3L18.7 18.7M18.7 5.3L5.3 18.7" stroke="currentColor" stroke-width="1.5" opacity="0.7"/>
+        <circle cx="12" cy="12" r="2.6" fill="currentColor"/>
+      </svg>
+    </span>
+    <span class="wheel-fab__label" id="wheel-fab-label">Бонус к записи</span>
+  </button>
 
   <!-- Плавающая кнопка записи на мобильном -->
   <a href="https://t.me/anisova_sssk" target="_blank" rel="noopener" class="floating-cta" id="floating-cta" data-tg-link="hero" aria-label="Написать в Telegram">
