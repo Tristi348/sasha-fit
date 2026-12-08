@@ -612,6 +612,50 @@ a {
   color: var(--ink);
 }
 
+.cheatsheet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #EFE9DF;
+}
+
+.cheatsheet__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.cheatsheet__row.is-muted {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.cheatsheet__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .cheatsheet {
+    grid-template-columns: 1fr;
+  }
+}
+
 .alert {
   padding: 12px 16px;
   border-radius: 12px;
