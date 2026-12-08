@@ -80,6 +80,7 @@
         <button type="button" class="tab-btn" data-tab="photos" role="tab">Фотографии</button>
         <button type="button" class="tab-btn" data-tab="reviews" role="tab">Отзывы</button>
         <button type="button" class="tab-btn" data-tab="faq" role="tab">Вопросы (FAQ)</button>
+        <button type="button" class="tab-btn" data-tab="wheel" role="tab">Колесо бонусов</button>
         <button type="button" class="tab-btn" data-tab="legal" role="tab">Реквизиты (ИНН)</button>
       </nav>
 
@@ -355,7 +356,84 @@
         </div>
       </section>
 
-      <!-- 7. Реквизиты (ИНН) -->
+      <!-- 7. Колесо бонусов -->
+      <section class="tab-panel" data-panel="wheel">
+        <div class="card">
+          <h2 class="card__title">Колесо фортуны с номерами</h2>
+          <p class="card__hint">Клиентка крутит колесо, ей выпадает номер, и она присылает эту цифру тебе в Telegram. Ты сама раскрываешь бонус в переписке (или можешь включить открытый показ бонуса сразу на сайте).</p>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="f-wheel-enabled">
+            <span>Показывать колесо бонусов на сайте (кнопка и плашка в блоке цен)</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Режим показа результата</span>
+            <select class="field__input" id="f-wheel-mode">
+              <option value="secret">Интрига по номеру - на сайте только цифра, бонус называешь сама в Telegram</option>
+              <option value="open">Открытый режим - бонус показывается клиентке сразу на экране</option>
+            </select>
+          </label>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="f-wheel-onespin">
+            <span>Ограничить: 1 прокрутка на одно устройство (чтобы не крутили 10 раз подряд)</span>
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Текст на плавающей кнопке</span>
+              <input type="text" class="field__input" data-bind="wheel.triggerLabel" placeholder="Бонус к записи">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок окна колеса</span>
+              <input type="text" class="field__input" data-bind="wheel.heading" placeholder="КОЛЕСО БОНУСОВ">
+            </label>
+            <label class="field">
+              <span class="field__label">Заголовок плашки в блоке цен</span>
+              <input type="text" class="field__input" data-bind="wheel.bannerTitle" placeholder="Испытайте удачу - получите бонус к тренировкам">
+            </label>
+            <label class="field">
+              <span class="field__label">Подпись плашки в блоке цен</span>
+              <input type="text" class="field__input" data-bind="wheel.bannerSubtitle" placeholder="Крутите колесо, выпадет ваш счастливый номер">
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Описание над колесом</span>
+            <textarea class="field__textarea" data-bind="wheel.subtitle"></textarea>
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Текст кнопки вращения</span>
+              <input type="text" class="field__input" data-bind="wheel.spinButtonText" placeholder="Крутить колесо">
+            </label>
+            <label class="field">
+              <span class="field__label">Текст кнопки после выигрыша</span>
+              <input type="text" class="field__input" data-bind="wheel.tgButtonText" placeholder="Забрать бонус в Telegram →">
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Автосообщение в Telegram (вместо {number} подставится выпавшая цифра)</span>
+            <input type="text" class="field__input" data-bind="wheel.tgMessage" placeholder="Привет, Саша! Я крутила колесо на сайте, мне выпал номер {number} 🎡">
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <h2 class="card__title">Твоя шпаргалка номеров</h2>
+            <button type="button" class="btn btn--primary btn--sm" id="add-wheel-sector-btn">+ Добавить номер</button>
+          </div>
+          <p class="card__hint">Когда клиентка напишет цифру в Telegram - просто подсмотри её здесь. Если снять галочку «Может выпадать», сектор останется на колесе для красоты, но выпадать не будет.</p>
+
+          <div class="cheatsheet" id="wheel-cheatsheet"></div>
+          <div class="item-list" id="wheel-sectors-editor"></div>
+        </div>
+      </section>
+
+      <!-- 8. Реквизиты (ИНН) -->
       <section class="tab-panel" data-panel="legal">
         <div class="card">
           <h2 class="card__title">Реквизиты самозанятой</h2>
