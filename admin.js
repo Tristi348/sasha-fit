@@ -477,68 +477,128 @@ function renderProgramsEditor() {
 }
 
 function renderPhotosEditor() {
-  const wrap = document.getElementById("photos-editor");
-  if (!wrap) return;
+  const trainerWrap = document.getElementById("trainer-photos-editor");
+  const resultWrap = document.getElementById("result-photos-editor");
 
-  const slots = [
-    { key: "hero.photo", label: "Фото на первом экране", src: state.hero?.photo || "" },
-    { key: "about.photo", label: "Фото в блоке «Обо мне»", src: state.about?.photo || "" },
-    ...(state.results?.photos || []).map((ph, idx) => ({
-      key: `results.photos.${idx}.src`,
-      altKey: `results.photos.${idx}.alt`,
-      label: `Фото результата ${idx + 1}`,
-      src: ph.src || "",
-      alt: ph.alt || ""
-    }))
-  ];
+  if (trainerWrap) {
+    const trainerSlots = [
+      { key: "hero.photo", label: "Фото на первом экране", src: state.hero?.photo || "" },
+      { key: "about.photo", label: "Фото в блоке «Обо мне»", src: state.about?.photo || "" }
+    ];
 
-  wrap.innerHTML = slots.map((slot) => {
-    const pending = pendingUploads[slot.key];
-    const thumbSrc = pending ? pending.dataUrl : slot.src;
-    const statusHtml = pending
-      ? `<span class="photo-slot__status">Готово к загрузке (${pending.sizeKb} КБ) ✓</span>`
-      : "";
-    return `
-      <div class="photo-slot">
-        <img src="${escAttr(thumbSrc)}" alt="${escAttr(slot.label)}" class="photo-slot__thumb">
-        <div class="photo-slot__info">
-          <span class="photo-slot__name">${escHtml(slot.label)}</span>
-          ${statusHtml}
-          <label class="file-label">
-            <span>Заменить фото</span>
-            <input type="file" accept="image/*" data-photo-key="${escAttr(slot.key)}">
-          </label>
-        </div>
-      </div>
-    `;
-  }).join("");
+    trainerWrap.innerHTML = trainerSlots.map((slot) => {
+      const pending = pendingUploads[slot.key];
+      const thumbSrc = pending ? pending.dataUrl : slot.src;
+      const statusHtml = pending
+        ? `<span class="photo-slot__status">Готово к загрузке (${pending.sizeKb} КБ) ✓</span>`
+        : "";
+      return `
+        <div class="photo-slot">
+          <img src="${escAttr(thumbSrc)}" alt="${escAttr(slot.label)}" class="photo-slot__thumb">
+          <div class="photo-slot__info">
+            <span class="photo-slot__name">${escHtml(slot.label)}</span>
+            ${statusHtml}
+            <label class="file-label">
+              <span>Заменить фото</span>
+              <input type="file" accept="image/*" data-photo-key="${escAttr(slot.key)}">
+            </label>
+          </div>
+        </div>`;
+    }).join("");
 
-  wrap.querySelectorAll("[data-photo-key]").forEach((input) => {
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const key = input.getAttribute("data-photo-key");
-      setStatus("Сжимаем фото...", "is-dirty");
-      try {
-        const res = await compressImageFile(file);
-        const safeSlot = key.replace(/[^a-z0-9]+/gi, "-");
-        const filename = `assets/photo-${safeSlot}-${Date.now()}.jpg`;
-        pendingUploads[key] = {
-          filename,
-          base64: res.base64,
-          dataUrl: res.dataUrl,
-          sizeKb: res.sizeKb
-        };
-        if (mode === "local") {
-          setByPath(state, key, res.dataUrl);
+    trainerWrap.querySelectorAll("[data-photo-key]").forEach((input) => {
+      input.addEventListener("change", async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const key = input.getAttribute("data-photo-key");
+        setStatus("Сжимаем фото...", "is-dirty");
+        try {
+          const res = await compressImageFile(file);
+          const safeSlot = key.replace(/[^a-z0-9]+/gi, "-");
+          const filename = `assets/photo-${safeSlot}-${Date.now()}.jpg`;
+          pendingUploads[key] = { filename, base64: res.base64, dataUrl: res.dataUrl, sizeKb: res.sizeKb };
+          if (mode === "local") setByPath(state, key, res.dataUrl);
+          renderPhotosEditor();
+          markDirty();
+        } catch (err) {
+          setStatus(err.message || "Не удалось обработать фото", "is-err");
         }
+      });
+    });
+  }
+
+  if (resultWrap) {
+    const photos = state.results?.photos || [];
+    resultWrap.innerHTML = photos.map((ph, idx) => {
+      const pending = ph._pending;
+      const thumbSrc = pending ? pending.dataUrl : (ph.src || "");
+      const statusHtml = pending
+        ? `<span class="photo-slot__status">Готово к загрузке (${pending.sizeKb} КБ) ✓</span>`
+        : "";
+      return `
+        <div class="photo-slot">
+          <img src="${escAttr(thumbSrc)}" alt="Результат ${idx + 1}" class="photo-slot__thumb">
+          <div class="photo-slot__info">
+            <div class="item-box__head">
+              <span class="photo-slot__name">Фото результата ${idx + 1}</span>
+              <div class="item-box__actions">
+                <button type="button" class="icon-btn" data-res-move="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="Раньше">←</button>
+                <button type="button" class="icon-btn" data-res-move="${idx}" data-dir="1" ${idx === photos.length - 1 ? "disabled" : ""} title="Позже">→</button>
+              </div>
+            </div>
+            ${statusHtml}
+            <div class="field__row">
+              <label class="file-label">
+                <span>Заменить</span>
+                <input type="file" accept="image/*" data-res-replace="${idx}">
+              </label>
+              <button type="button" class="btn btn--danger" data-res-del="${idx}" ${photos.length <= 1 ? "disabled" : ""}>Удалить</button>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    resultWrap.querySelectorAll("[data-res-replace]").forEach((input) => {
+      input.addEventListener("change", async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const idx = Number(input.getAttribute("data-res-replace"));
+        setStatus("Сжимаем фото...", "is-dirty");
+        try {
+          const res = await compressImageFile(file);
+          const filename = `assets/result-${Date.now()}-${idx + 1}.jpg`;
+          state.results.photos[idx]._pending = { filename, base64: res.base64, dataUrl: res.dataUrl, sizeKb: res.sizeKb };
+          if (mode === "local") state.results.photos[idx].src = res.dataUrl;
+          renderPhotosEditor();
+          markDirty();
+        } catch (err) {
+          setStatus(err.message || "Не удалось обработать фото", "is-err");
+        }
+      });
+    });
+
+    resultWrap.querySelectorAll("[data-res-move]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-res-move"));
+        const target = idx + Number(btn.getAttribute("data-dir"));
+        const arr = state.results.photos;
+        if (target < 0 || target >= arr.length) return;
+        [arr[idx], arr[target]] = [arr[target], arr[idx]];
         renderPhotosEditor();
         markDirty();
-      } catch (err) {
-        setStatus(err.message || "Не удалось обработать фото", "is-err");
-      }
+      });
     });
-  });
+
+    resultWrap.querySelectorAll("[data-res-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-res-del"));
+        if (state.results.photos.length <= 1) return;
+        state.results.photos.splice(idx, 1);
+        renderPhotosEditor();
+        markDirty();
+      });
+    });
+  }
 }
 
 function renderReviewsEditor() {
@@ -668,9 +728,29 @@ function escAttr(str) {
 
 /* ---------- Save & Publish ---------- */
 
+function buildCleanStateForSave() {
+  const clean = JSON.parse(JSON.stringify(state));
+  if (Array.isArray(clean.results?.photos)) {
+    clean.results.photos.forEach((ph) => { delete ph._pending; });
+  }
+  return clean;
+}
+
 function savePreviewToStorage() {
   try {
-    localStorage.setItem(STORAGE_KEYS.preview, JSON.stringify(state));
+    const clean = buildCleanStateForSave();
+    // Preserve pending dataUrls for preview
+    if (Array.isArray(state.results?.photos)) {
+      state.results.photos.forEach((ph, idx) => {
+        if (ph._pending?.dataUrl && clean.results.photos[idx]) {
+          clean.results.photos[idx].src = ph._pending.dataUrl;
+        }
+      });
+    }
+    Object.entries(pendingUploads).forEach(([key, item]) => {
+      if (item?.dataUrl) setByPath(clean, key, item.dataUrl);
+    });
+    localStorage.setItem(STORAGE_KEYS.preview, JSON.stringify(clean));
     return true;
   } catch {
     setStatus("Фото слишком большие для локального предпросмотра - опубликуй на сайт", "is-err");
@@ -679,7 +759,7 @@ function savePreviewToStorage() {
 }
 
 function downloadJsonFile() {
-  const clean = JSON.parse(JSON.stringify(state));
+  const clean = buildCleanStateForSave();
   const blob = new Blob([JSON.stringify(clean, null, 2)], { type: "application/json;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -709,16 +789,31 @@ async function publishChanges() {
   setStatus("Сохраняем изменения на сайт...", "is-dirty");
 
   try {
-    const uploadEntries = Object.entries(pendingUploads);
-    for (let i = 0; i < uploadEntries.length; i++) {
-      const [key, item] = uploadEntries[i];
-      setStatus(`Загружаем фото (${i + 1} из ${uploadEntries.length})...`, "is-dirty");
-      await putGitHubFile(item.filename, item.base64, `Обновлено фото через админку (${item.filename})`);
-      setByPath(state, key, item.filename);
+    const uploadQueue = [
+      ...Object.entries(pendingUploads).map(([key, item]) => ({
+        item,
+        apply: () => setByPath(state, key, item.filename)
+      })),
+      ...(state.results?.photos || [])
+        .filter((ph) => ph._pending)
+        .map((ph) => ({
+          item: ph._pending,
+          apply: () => {
+            ph.src = ph._pending.filename;
+            delete ph._pending;
+          }
+        }))
+    ];
+
+    for (let i = 0; i < uploadQueue.length; i++) {
+      const task = uploadQueue[i];
+      setStatus(`Загружаем фото (${i + 1} из ${uploadQueue.length})...`, "is-dirty");
+      await putGitHubFile(task.item.filename, task.item.base64, `Обновлено фото через админку (${task.item.filename})`);
+      task.apply();
     }
 
     setStatus("Публикуем обновлённые тексты...", "is-dirty");
-    const jsonString = JSON.stringify(state, null, 2) + "\n";
+    const jsonString = JSON.stringify(buildCleanStateForSave(), null, 2) + "\n";
     await putGitHubFile("data.json", utf8ToBase64(jsonString), "Обновление контента через admin.html");
 
     pendingUploads = {};
@@ -826,6 +921,33 @@ function bindStaticEvents() {
     if (!state.programs.combo) state.programs.combo = {};
     state.programs.combo.discountEnabled = e.target.checked;
     markDirty();
+  });
+
+  // Add result photos (supports picking 1 or multiple photos at once!)
+  document.getElementById("add-result-photo-input")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    if (!state.results) state.results = {};
+    if (!Array.isArray(state.results.photos)) state.results.photos = [];
+    setStatus(`Сжимаем фото (${files.length})...`, "is-dirty");
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const res = await compressImageFile(files[i]);
+        const filename = `assets/result-${Date.now()}-${i + 1}.jpg`;
+        const entry = {
+          src: mode === "local" ? res.dataUrl : filename,
+          alt: `Результат клиентки ${state.results.photos.length + 1}`,
+          _pending: { filename, base64: res.base64, dataUrl: res.dataUrl, sizeKb: res.sizeKb }
+        };
+        state.results.photos.push(entry);
+      }
+      renderPhotosEditor();
+      markDirty();
+    } catch (err) {
+      setStatus(err.message || "Не удалось обработать фото", "is-err");
+    } finally {
+      e.target.value = "";
+    }
   });
 
   // Add buttons
