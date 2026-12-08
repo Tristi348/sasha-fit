@@ -11,6 +11,7 @@ const STORAGE_KEYS = {
 
 const DEFAULT_WHEEL = {
   enabled: true,
+  autoOpen: true,
   mode: "secret",
   triggerLabel: "Бонус к записи",
   bannerTitle: "Испытайте удачу - получите бонус к тренировкам",
@@ -244,6 +245,8 @@ function renderAllEditors() {
   // Wheel controls
   const wheelEnCb = document.getElementById("f-wheel-enabled");
   if (wheelEnCb) wheelEnCb.checked = state.wheel.enabled !== false;
+  const wheelAutoCb = document.getElementById("f-wheel-autoopen");
+  if (wheelAutoCb) wheelAutoCb.checked = state.wheel.autoOpen !== false;
   const wheelModeSel = document.getElementById("f-wheel-mode");
   if (wheelModeSel) wheelModeSel.value = state.wheel.mode === "open" ? "open" : "secret";
   const wheelOneSpinCb = document.getElementById("f-wheel-onespin");
@@ -1052,6 +1055,12 @@ function bindStaticEvents() {
   document.getElementById("f-wheel-enabled")?.addEventListener("change", (e) => {
     ensureWheelDefaults(state);
     state.wheel.enabled = e.target.checked;
+    markDirty();
+  });
+
+  document.getElementById("f-wheel-autoopen")?.addEventListener("change", (e) => {
+    ensureWheelDefaults(state);
+    state.wheel.autoOpen = e.target.checked;
     markDirty();
   });
 
