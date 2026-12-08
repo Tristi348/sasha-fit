@@ -698,11 +698,12 @@ function renderPrograms(data) {
 }
 
 function renderResultsAndReviews(data) {
-  const photosWrap = document.getElementById("results-photos");
+  const wrap = document.getElementById("results-photos-wrap");
   const photos = Array.isArray(data.results?.photos) ? data.results.photos : [];
 
-  if (photosWrap) {
-    photosWrap.innerHTML = photos
+  if (wrap) {
+    const isCarousel = photos.length > 4;
+    const buttonsHtml = photos
       .map(
         (ph, idx) => `
         <button type="button" class="result-photo-btn" data-lightbox-index="${idx}" aria-label="Открыть фото ${idx + 1} крупно">
@@ -711,11 +712,51 @@ function renderResultsAndReviews(data) {
       )
       .join("");
 
-    photosWrap.querySelectorAll("[data-lightbox-index]").forEach((btn) => {
+    if (!isCarousel) {
+      wrap.innerHTML = `<div class="results-photos" id="results-photos">${buttonsHtml}</div>`;
+    } else {
+      wrap.innerHTML = `
+        <div class="results-photos-viewport" id="photos-viewport">
+          <div class="results-photos--carousel" id="photos-track">${buttonsHtml}</div>
+        </div>
+        <div class="carousel-controls">
+          <div class="carousel-pagination">
+            <div class="carousel-dots" id="photos-dots" role="tablist" aria-label="Фото результатов">
+              ${photos.map((_, idx) => `<button type="button" class="carousel-dot${idx === 0 ? " is-active" : ""}" data-photo-slide="${idx}" role="tab" aria-label="Фото ${idx + 1}" aria-selected="${idx === 0 ? "true" : "false"}"></button>`).join("")}
+            </div>
+            <span class="caption" id="photos-counter">1 / ${photos.length}</span>
+          </div>
+          <div class="carousel-arrows">
+            <button type="button" class="carousel-arrow" id="photos-prev" aria-label="Предыдущее фото">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" class="carousel-arrow" id="photos-next" aria-label="Следующее фото">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M7.5 15L12.5 10L7.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>`;
+      initPhotosCarousel(photos.length);
+    }
+
+    let draggedRecently = false;
+    const vp = document.getElementById("photos-viewport");
+    if (vp) {
+      vp.addEventListener("mousedown", () => { draggedRecently = false; });
+      vp.addEventListener("mousemove", (e) => { if (e.buttons === 1) draggedRecently = true; });
+    }
+
+    wrap.querySelectorAll("[data-lightbox-index]").forEach((btn) => {
       const idx = Number(btn.getAttribute("data-lightbox-index"));
       const img = btn.querySelector("img");
       if (img && photos[idx]) attachRawFallback(img, photos[idx].src);
-      btn.addEventListener("click", () => lightboxController.open(photos, idx));
+      btn.addEventListener("click", () => {
+        if (draggedRecently) { draggedRecently = false; return; }
+        lightboxController.open(photos, idx);
+      });
     });
   }
 
@@ -746,6 +787,87 @@ function renderResultsAndReviews(data) {
   }
 
   initReviewsCarousel(reviews.length);
+}
+
+function initPhotosCarousel(total) {
+  const viewport = document.getElementById("photos-viewport");
+  const track = document.getElementById("photos-track");
+  const prevBtn = document.getElementById("photos-prev");
+  const nextBtn = document.getElementById("photos-next");
+  const counter = document.getElementById("photos-counter");
+  const dots = Array.from(document.querySelectorAll("#photos-dots .carousel-dot"));
+  if (!viewport || !track || total === 0) return;
+
+  let current = 0;
+
+  function getStepWidth() {
+    const first = track.querySelector(".result-photo-btn");
+    if (!first) return 276;
+    const style = window.getComputedStyle(track);
+    const gap = parseFloat(style.columnGap || style.gap) || 24;
+    return first.offsetWidth + gap;
+  }
+
+  function updateUI(idx) {
+    current = Math.max(0, Math.min(total - 1, idx));
+    if (counter) counter.textContent = `${current + 1} / ${total}`;
+    dots.forEach((d, i) => {
+      const active = i === current;
+      d.classList.toggle("is-active", active);
+      d.setAttribute("aria-selected", String(active));
+    });
+    if (prevBtn) prevBtn.disabled = current <= 0;
+    if (nextBtn) {
+      const atEnd = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 8;
+      nextBtn.disabled = current >= total - 1 || atEnd;
+    }
+  }
+
+  function scrollToSlide(idx) {
+    const clamped = Math.max(0, Math.min(total - 1, idx));
+    viewport.scrollTo({ left: clamped * getStepWidth(), behavior: "smooth" });
+    updateUI(clamped);
+  }
+
+  prevBtn?.addEventListener("click", () => scrollToSlide(current - 1));
+  nextBtn?.addEventListener("click", () => scrollToSlide(current + 1));
+
+  dots.forEach((d) => {
+    d.addEventListener("click", () => scrollToSlide(Number(d.getAttribute("data-photo-slide"))));
+  });
+
+  let timer = null;
+  viewport.addEventListener("scroll", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const idx = Math.round(viewport.scrollLeft / getStepWidth());
+      updateUI(idx);
+    }, 60);
+  }, { passive: true });
+
+  let isDown = false;
+  let startX = 0;
+  let startScroll = 0;
+
+  viewport.addEventListener("mousedown", (e) => {
+    isDown = true;
+    startX = e.pageX;
+    startScroll = viewport.scrollLeft;
+    viewport.classList.add("is-dragging");
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!isDown) return;
+    viewport.scrollLeft = startScroll - (e.pageX - startX);
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!isDown) return;
+    isDown = false;
+    viewport.classList.remove("is-dragging");
+  });
+
+  updateUI(0);
 }
 
 function initReviewsCarousel(total) {
