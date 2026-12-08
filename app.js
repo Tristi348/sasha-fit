@@ -206,6 +206,71 @@ function buildTelegramLink(username, message) {
   return `${base}?text=${encodeURIComponent(message)}`;
 }
 
+function showTelegramFallbackToast(domain, webUrl) {
+  let toast = document.getElementById("tg-fallback-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "tg-fallback-toast";
+    toast.className = "tg-toast";
+    document.body.appendChild(toast);
+  }
+  const handle = `@${domain}`;
+  toast.innerHTML = `
+    <div class="tg-toast__text">Если приложение Telegram не открылось - скопируй ник <strong>${escapeHtml(handle)}</strong></div>
+    <div class="tg-toast__actions">
+      <button type="button" class="tg-toast__btn tg-toast__btn--primary" id="tg-toast-copy">Скопировать ${escapeHtml(handle)}</button>
+      <a href="${escapeHtml(webUrl)}" target="_blank" rel="noopener" class="tg-toast__btn">Через браузер</a>
+      <button type="button" class="tg-toast__close" id="tg-toast-close" aria-label="Закрыть">&times;</button>
+    </div>
+  `;
+  toast.classList.add("is-visible");
+
+  document.getElementById("tg-toast-copy")?.addEventListener("click", async (e) => {
+    try {
+      await navigator.clipboard.writeText(handle);
+      e.target.textContent = "Скопировано ✓";
+    } catch {
+      e.target.textContent = handle;
+    }
+  });
+  document.getElementById("tg-toast-close")?.addEventListener("click", () => {
+    toast.classList.remove("is-visible");
+  });
+}
+
+function initTelegramDeepLinks() {
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  if (!isMobile) return;
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest('a[href^="https://t.me/"]');
+    if (!link) return;
+
+    let url;
+    try {
+      url = new URL(link.href);
+    } catch {
+      return;
+    }
+
+    const domain = url.pathname.replace(/^\/+/, "").split("/")[0];
+    if (!domain) return;
+    const text = url.searchParams.get("text") || "";
+    const tgAppUrl = `tg://resolve?domain=${encodeURIComponent(domain)}${text ? `&text=${encodeURIComponent(text)}` : ""}`;
+
+    e.preventDefault();
+    const startedAt = Date.now();
+    window.location.href = tgAppUrl;
+
+    setTimeout(() => {
+      if (!document.hidden && Date.now() - startedAt < 2600) {
+        showTelegramFallbackToast(domain, link.href);
+      }
+    }, 1700);
+  });
+}
+
 function buildInstagramLink(username, fallbackUrl) {
   if (fallbackUrl && fallbackUrl.startsWith("http")) return fallbackUrl;
   const clean = (username || "anisova_sssk").replace(/^@/, "").trim();
@@ -1610,6 +1675,7 @@ async function init() {
   initLive2GisMap(data);
   initFloatingMobileCta(data);
   initFortuneWheel(data);
+  initTelegramDeepLinks();
   loadInlineSignature();
   initHeaderAndMenu();
   initRevealObserver();
