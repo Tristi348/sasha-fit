@@ -193,6 +193,17 @@ function renderAllEditors() {
   const floatCb = document.getElementById("f-floating-cta");
   if (floatCb) floatCb.checked = state.site?.showFloatingCta !== false;
 
+  // Season & promo banner controls
+  if (!state.season) state.season = { effect: "none", bannerEnabled: false, bannerText: "" };
+  const seasonSel = document.getElementById("f-season-effect");
+  if (seasonSel) seasonSel.value = state.season.effect || "none";
+  const bannerCb = document.getElementById("f-banner-enabled");
+  if (bannerCb) bannerCb.checked = Boolean(state.season.bannerEnabled);
+
+  // Combo discount checkbox
+  const comboDiscCb = document.getElementById("f-combo-discount");
+  if (comboDiscCb) comboDiscCb.checked = Boolean(state.programs?.combo?.discountEnabled);
+
   renderHelpEditor();
   renderStatsEditor();
   renderEducationEditor();
@@ -262,7 +273,18 @@ function renderEducationEditor() {
   const wrap = document.getElementById("edu-editor");
   if (!wrap) return;
   const items = state.education?.items || [];
-  wrap.innerHTML = items.map((item, i) => `
+  wrap.innerHTML = items.map((item, i) => {
+    const photoKey = `education.items.${i}.docPhoto`;
+    const pending = pendingUploads[photoKey];
+    const currentSrc = pending ? pending.dataUrl : (item.docPhoto || "");
+    const hasPhoto = Boolean(currentSrc);
+    const statusHtml = pending
+      ? `<span class="photo-slot__status">Готово к загрузке (${pending.sizeKb} КБ) ✓</span>`
+      : hasPhoto
+        ? `<span class="photo-slot__status">Фото добавлено ✓</span>`
+        : `<span style="font-size:12px;color:var(--ink-60);">Пока не загружено - на сайте рамка скрыта</span>`;
+
+    return `
     <div class="item-box">
       <div class="item-box__head">
         <span class="item-box__title">Пункт ${String(i + 1).padStart(2, "0")}</span>
@@ -288,8 +310,22 @@ function renderEducationEditor() {
         <span class="field__label">Теги-направления через запятую (если есть)</span>
         <input type="text" class="field__input" data-edu-idx="${i}" data-edu-key="chips" value="${escAttr((item.chips || []).join(", "))}">
       </label>
-    </div>
-  `).join("");
+      <div class="photo-slot" style="background:var(--card);">
+        ${hasPhoto ? `<img src="${escAttr(currentSrc)}" alt="Документ ${i + 1}" class="photo-slot__thumb" style="width:84px;height:64px;">` : ""}
+        <div class="photo-slot__info">
+          <span class="photo-slot__name">Фото документа / сертификата (по желанию)</span>
+          ${statusHtml}
+          <div class="field__row">
+            <label class="file-label">
+              <span>${hasPhoto ? "Заменить фото" : "Загрузить фото корочки"}</span>
+              <input type="file" accept="image/*" data-edu-photo-idx="${i}">
+            </label>
+            ${hasPhoto ? `<button type="button" class="btn btn--danger" data-edu-photo-clear="${i}">Убрать фото</button>` : ""}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
 
   wrap.querySelectorAll("[data-edu-idx]").forEach((inp) => {
     inp.addEventListener("input", () => {
@@ -303,6 +339,44 @@ function renderEducationEditor() {
       } else {
         state.education.items[idx][key] = inp.value;
       }
+      markDirty();
+    });
+  });
+
+  wrap.querySelectorAll("[data-edu-photo-idx]").forEach((input) => {
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const idx = Number(input.getAttribute("data-edu-photo-idx"));
+      const key = `education.items.${idx}.docPhoto`;
+      setStatus("Сжимаем фото документа...", "is-dirty");
+      try {
+        const res = await compressImageFile(file);
+        const filename = `assets/edu-doc-${idx + 1}-${Date.now()}.jpg`;
+        pendingUploads[key] = {
+          filename,
+          base64: res.base64,
+          dataUrl: res.dataUrl,
+          sizeKb: res.sizeKb
+        };
+        if (mode === "local") {
+          state.education.items[idx].docPhoto = res.dataUrl;
+        }
+        renderEducationEditor();
+        markDirty();
+      } catch (err) {
+        setStatus(err.message || "Не удалось обработать фото", "is-err");
+      }
+    });
+  });
+
+  wrap.querySelectorAll("[data-edu-photo-clear]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-edu-photo-clear"));
+      const key = `education.items.${idx}.docPhoto`;
+      delete pendingUploads[key];
+      state.education.items[idx].docPhoto = "";
+      renderEducationEditor();
       markDirty();
     });
   });
@@ -337,7 +411,7 @@ function renderProgramsEditor() {
           <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="title" value="${escAttr(card.title)}">
         </label>
         <label class="field">
-          <span class="field__label">Бейдж (например: ХИТ - можно пустым)</span>
+          <span class="field__label">Бейдж внутри (например: ХИТ)</span>
           <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="badge" value="${escAttr(card.badge)}">
         </label>
         <label class="field">
@@ -345,8 +419,26 @@ function renderProgramsEditor() {
           <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="price" value="${escAttr(card.price)}">
         </label>
         <label class="field">
+          <span class="field__label">Старая цена (зачёркнутая, по желанию)</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="oldPrice" value="${escAttr(card.oldPrice)}" placeholder="Например: 12 000 ₽">
+        </label>
+        <label class="field">
           <span class="field__label">Период рядом с ценой (например: в месяц)</span>
           <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="period" value="${escAttr(card.period)}">
+        </label>
+        <label class="field">
+          <span class="field__label">Текст кнопки</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="buttonText" value="${escAttr(card.buttonText)}">
+        </label>
+      </div>
+      <div class="note-box" style="display:flex;flex-direction:column;gap:10px;">
+        <label class="checkbox-row">
+          <input type="checkbox" data-prog-idx="${i}" data-prog-key="discountEnabled" ${card.discountEnabled ? "checked" : ""}>
+          <span>Показать наклонную плашку скидки поверх карточки</span>
+        </label>
+        <label class="field">
+          <span class="field__label">Текст и величина скидки (как на главном фото)</span>
+          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="discountText" value="${escAttr(card.discountText)}" placeholder="Например: -20% ДО 8 МАРТА или СКИДКА 1 500 ₽">
         </label>
       </div>
       <label class="field">
@@ -357,16 +449,10 @@ function renderProgramsEditor() {
         <span class="field__label">Что входит (каждый пункт с новой строки)</span>
         <textarea class="field__textarea" data-prog-idx="${i}" data-prog-key="features">${escHtml((card.features || []).join("\n"))}</textarea>
       </label>
-      <div class="grid-2">
-        <label class="field">
-          <span class="field__label">Текст кнопки</span>
-          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="buttonText" value="${escAttr(card.buttonText)}">
-        </label>
-        <label class="field">
-          <span class="field__label">Автосообщение в Telegram</span>
-          <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="tgMessage" value="${escAttr(card.tgMessage)}">
-        </label>
-      </div>
+      <label class="field">
+        <span class="field__label">Автосообщение в Telegram</span>
+        <input type="text" class="field__input" data-prog-idx="${i}" data-prog-key="tgMessage" value="${escAttr(card.tgMessage)}">
+      </label>
     </div>
   `).join("");
 
@@ -375,8 +461,8 @@ function renderProgramsEditor() {
     inp.addEventListener(evt, () => {
       const idx = Number(inp.getAttribute("data-prog-idx"));
       const key = inp.getAttribute("data-prog-key");
-      if (key === "featured") {
-        state.programs.cards[idx].featured = inp.checked;
+      if (key === "featured" || key === "discountEnabled") {
+        state.programs.cards[idx][key] = inp.checked;
       } else if (key === "features") {
         state.programs.cards[idx].features = inp.value
           .split("\n")
@@ -639,7 +725,8 @@ async function publishChanges() {
     localStorage.removeItem(STORAGE_KEYS.preview);
     isDirty = false;
     renderPhotosEditor();
-    setStatus("Готово! Сайт обновится у всех через 30-60 секунд ✓", "is-ok");
+    renderEducationEditor();
+    setStatus("Готово! Изменения уже на сайте - нажми «Открыть сайт ↗» ✓", "is-ok");
   } catch (err) {
     setStatus(err.message || "Не удалось сохранить. Проверь ключ доступа.", "is-err");
   } finally {
@@ -721,10 +808,30 @@ function bindStaticEvents() {
     markDirty();
   });
 
+  // Season & promo controls
+  document.getElementById("f-season-effect")?.addEventListener("change", (e) => {
+    if (!state.season) state.season = {};
+    state.season.effect = e.target.value;
+    markDirty();
+  });
+
+  document.getElementById("f-banner-enabled")?.addEventListener("change", (e) => {
+    if (!state.season) state.season = {};
+    state.season.bannerEnabled = e.target.checked;
+    markDirty();
+  });
+
+  document.getElementById("f-combo-discount")?.addEventListener("change", (e) => {
+    if (!state.programs) state.programs = {};
+    if (!state.programs.combo) state.programs.combo = {};
+    state.programs.combo.discountEnabled = e.target.checked;
+    markDirty();
+  });
+
   // Add buttons
   document.getElementById("add-edu-btn")?.addEventListener("click", () => {
     const nextNum = String((state.education.items?.length || 0) + 1).padStart(2, "0");
-    state.education.items.push({ num: nextNum, title: "", subtitle: "", badge: "ОБУЧЕНИЕ", chips: [] });
+    state.education.items.push({ num: nextNum, title: "", subtitle: "", badge: "ОБУЧЕНИЕ", chips: [], docPhoto: "" });
     renderEducationEditor();
     markDirty();
   });
