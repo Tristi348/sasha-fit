@@ -1543,19 +1543,16 @@ async function loadData() {
     }
   }
 
-  // On GitHub Pages, fetch latest data.json straight from GitHub Contents API (instant 1-2s updates!)
+  // On GitHub Pages, fetch latest data.json from raw.githubusercontent.com (no 60/hr API rate limit)
   const gh = detectGitHubInfo();
   if (gh) {
     try {
-      const apiRes = await fetch(
-        `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/data.json?ref=main&t=${Date.now()}`,
-        {
-          headers: { Accept: "application/vnd.github.raw+json" },
-          cache: "no-store"
-        }
+      const rawRes = await fetch(
+        `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/main/data.json?t=${Date.now()}`,
+        { cache: "no-store" }
       );
-      if (apiRes.ok) {
-        return await apiRes.json();
+      if (rawRes.ok) {
+        return await rawRes.json();
       }
     } catch {}
   }
