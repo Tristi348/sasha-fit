@@ -1610,9 +1610,7 @@ body[data-season="summer"]::before {
 .map-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .map-box__open {
