@@ -1569,6 +1569,13 @@ body[data-season="summer"]::before {
   margin-top: 4px;
 }
 
+.contacts-map-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
 .map-box {
   position: relative;
   width: 100%;
@@ -1600,22 +1607,27 @@ body[data-season="summer"]::before {
   display: block;
 }
 
+.map-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .map-box__open {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 5;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 10px 16px;
+  height: 40px;
+  padding: 0 18px;
   border-radius: var(--radius-pill);
   background-color: var(--ink);
   color: var(--paper);
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
-  box-shadow: 0 6px 18px rgba(20, 18, 16, 0.2);
   transition: background-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
