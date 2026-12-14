@@ -1110,37 +1110,20 @@ function initLive2GisMap(data) {
 
   const lat = Number(data.contacts?.mapLat) || 54.989858;
   const lon = Number(data.contacts?.mapLon) || 82.903631;
+  const oid = data.contacts?.yandexOid || "1253032746";
   const club = data.contacts?.clubName || "Фитнес-клуб «Экстрим Фитнес»";
-  const addr = data.contacts?.addressShort || "ул. Геодезическая, 4/1";
 
-  if (typeof window.L === "undefined") return;
+  const src = data.contacts?.yandexWidgetUrl
+    || `https://yandex.ru/map-widget/v1/?ll=${lon}%2C${lat}&mode=poi&poi%5Bpoint%5D=${lon}%2C${lat}&poi%5Buri%5D=ymapsbm1%3A%2F%2Forg%3Foid%3D${encodeURIComponent(oid)}&z=16`;
 
-  // attributionControl: false + custom attribution({ prefix: false }) removes any flag/prefix completely
-  const map = window.L.map(slot, {
-    center: [lat, lon],
-    zoom: 16,
-    scrollWheelZoom: false,
-    attributionControl: false
-  });
-
-  window.L.control.attribution({ prefix: false }).addTo(map);
-
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap"
-  }).addTo(map);
-
-  const pinIcon = window.L.divIcon({
-    className: "",
-    html: '<div class="map-pin"></div>',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    popupAnchor: [0, -14]
-  });
-
-  window.L.marker([lat, lon], { icon: pinIcon })
-    .addTo(map)
-    .bindPopup(`<strong>${escapeHtml(club)}</strong><br>${escapeHtml(addr)}`);
+  const iframe = document.createElement("iframe");
+  iframe.className = "map-box__iframe";
+  iframe.src = src;
+  iframe.title = `${club} на Яндекс Картах`;
+  iframe.loading = "lazy";
+  iframe.setAttribute("allowfullscreen", "true");
+  slot.innerHTML = "";
+  slot.appendChild(iframe);
 }
 
 function initFloatingMobileCta(data) {
